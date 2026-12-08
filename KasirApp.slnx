@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KasirApp.Business/KasirApp.Business.csproj" />
+    <Project Path="src/KasirApp.Common/KasirApp.Common.csproj" />
+    <Project Path="src/KasirApp.Data/KasirApp.Data.csproj" />
+    <Project Path="src/KasirApp.Web/KasirApp.Web.csproj" />
+  </Folder>
+</Solution>

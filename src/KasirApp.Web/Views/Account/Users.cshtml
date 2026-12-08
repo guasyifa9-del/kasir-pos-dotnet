@@ -1,0 +1,228 @@
+@model IEnumerable<KasirApp.Business.DTOs.UserDto>
+@{
+    ViewData["Title"] = "Pengaturan Akun";
+}
+
+<div class="row g-3">
+    <!-- Left Column: Change Own Password -->
+    <div class="col-md-5">
+        <div class="card-custom p-4">
+            <h6 class="fw-semibold mb-3" style="font-size: 0.9rem;"><i class="fa-solid fa-key me-2" style="color: #F59E0B;"></i> Ganti Password</h6>
+            <p class="text-muted small mb-4" style="font-size: 0.78rem;">Ubah password akun yang sedang digunakan.</p>
+
+            <form asp-controller="Account" asp-action="ChangePassword" method="post">
+                <div class="mb-3">
+                    <label class="form-label">Password Saat Ini</label>
+                    <input type="password" name="oldPassword" class="form-control" required placeholder="Password lama..." />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password Baru</label>
+                    <input type="password" name="newPassword" class="form-control" required placeholder="Password baru..." />
+                </div>
+                <button type="submit" class="btn-pro w-100" style="background: #F59E0B; color: #FFFFFF;">
+                    <i class="fa-solid fa-lock me-1"></i> Simpan Password
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Column: User Management -->
+    <div class="col-md-7">
+        <div class="card-custom p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h6 class="fw-semibold m-0" style="font-size: 0.9rem;"><i class="fa-solid fa-users-gear me-2" style="color: var(--color-primary);"></i> Daftar Pengguna</h6>
+                    <small class="text-muted" style="font-size: 0.75rem;">Kelola akun kasir & admin</small>
+                </div>
+                @if (User.IsInRole("Admin"))
+                {
+                    <button type="button" class="btn-pro btn-pro-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+                        <i class="fa-solid fa-user-plus"></i> Tambah User
+                    </button>
+                }
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-pro align-middle">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Nama</th>
+                            <th>Peran</th>
+                            <th>Status</th>
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <th>Aksi</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ var myUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; }
+                        @foreach (var user in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@user.Username</td>
+                                <td>@user.FullName</td>
+                                <td>
+                                    <span class="@(user.Role == "Admin" ? "badge-soft-danger" : "badge-soft-info")">@user.Role</span>
+                                </td>
+                                <td>
+                                    @if (user.IsActive)
+                                    {
+                                        <span class="badge-soft-success">Aktif</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-soft-neutral">Nonaktif</span>
+                                    }
+                                </td>
+                                @if (User.IsInRole("Admin"))
+                                {
+                                    <td>
+                                        <button type="button" class="btn-pro btn-pro-outline" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;" onclick='openEditUserModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(user)))'>
+                                            <i class="fa-solid fa-pen"></i> Edit
+                                        </button>
+                                        @if (user.UserID.ToString() != myUserId)
+                                        {
+                                            <button type="button" class="btn-pro btn-pro-outline" style="font-size: 0.72rem; padding: 0.25rem 0.5rem; color: #DC2626; margin-left: 4px;" onclick="openDeleteUserModal(@user.UserID, '@user.Username')">
+                                                <i class="fa-solid fa-trash-can"></i> Hapus
+                                            </button>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete User Modal -->
+<div class="modal fade" id="deleteUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Account" asp-action="DeleteUser" method="post">
+                <input type="hidden" name="userId" id="deleteUserId" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2" style="color: #DC2626;"></i> Hapus Akun Pengguna</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1">Yakin ingin menghapus akun <strong id="deleteUserName"></strong>?</p>
+                    <p class="text-muted mb-0" style="font-size: 0.82rem;">
+                        Kalau akun ini belum pernah dipakai untuk transaksi apa pun, akan dihapus total.
+                        Kalau sudah pernah dipakai (tercatat sebagai kasir di riwayat penjualan/jasa), akun akan
+                        <strong>dinonaktifkan</strong> saja supaya riwayat transaksi lama tetap aman dan tidak rusak.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-danger">Ya, Hapus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Account" asp-action="CreateUser" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-user-plus me-2"></i> Tambah User</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Username</label>
+                        <input type="text" name="username" class="form-control" required placeholder="Contoh: kasir2" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nama Lengkap</label>
+                        <input type="text" name="fullName" class="form-control" required placeholder="Contoh: Maura" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password Awal</label>
+                        <input type="password" name="password" class="form-control" required placeholder="Min 6 karakter" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Peran</label>
+                        <select name="role" class="form-select">
+                            <option value="Kasir">Kasir</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Account" asp-action="UpdateUser" method="post">
+                <input type="hidden" name="userId" id="editUserId" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-user-pen me-2"></i> Edit / Reset Password</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Username</label>
+                        <input type="text" name="username" id="editUsername" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nama Lengkap</label>
+                        <input type="text" name="fullName" id="editFullName" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Peran</label>
+                        <select name="role" id="editRole" class="form-select">
+                            <option value="Kasir">Kasir</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Reset Password (kosongkan jika tidak)</label>
+                        <input type="password" name="newPassword" class="form-control" placeholder="Password baru..." />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openEditUserModal(u) {
+            document.getElementById('editUserId').value = u.UserID;
+            document.getElementById('editUsername').value = u.Username || '';
+            document.getElementById('editFullName').value = u.FullName || '';
+            document.getElementById('editRole').value = u.Role || 'Kasir';
+
+            var modal = new bootstrap.Modal(document.getElementById('editUserModal'));
+            modal.show();
+        }
+
+        function openDeleteUserModal(userId, username) {
+            document.getElementById('deleteUserId').value = userId;
+            document.getElementById('deleteUserName').innerText = username;
+
+            var modal = new bootstrap.Modal(document.getElementById('deleteUserModal'));
+            modal.show();
+        }
+    </script>
+}

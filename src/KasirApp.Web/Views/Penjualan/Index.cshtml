@@ -1,0 +1,121 @@
+@model IEnumerable<KasirApp.Data.Entities.Sale>
+@{
+    ViewData["Title"] = "Penjualan";
+}
+
+<div class="card-custom p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h5 class="fw-bold m-0" style="font-size: 1.1rem;"><i class="fa-solid fa-receipt me-2" style="color: var(--color-primary);"></i> Riwayat Penjualan</h5>
+            <small class="text-muted" style="font-size: 0.78rem;">Daftar transaksi, cetak ulang struk, dan pembatalan (void)</small>
+        </div>
+        <a asp-controller="Kasir" asp-action="Index" class="btn-pro btn-pro-primary text-decoration-none">
+            <i class="fa-solid fa-plus"></i> Transaksi Baru
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-pro align-middle">
+            <thead>
+                <tr>
+                    <th>No Nota</th>
+                    <th>Tanggal</th>
+                    <th>Pelanggan</th>
+                    <th>Metode</th>
+                    <th>Subtotal</th>
+                    <th>Diskon/PPN</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sale in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold" style="color: var(--color-primary);">@sale.NoNota</td>
+                        <td>@FormatUtil.ToDisplayDate(sale.TanggalTransaksi)</td>
+                        <td>@(!string.IsNullOrWhiteSpace(sale.NamaPelanggan) ? sale.NamaPelanggan : (sale.Customer?.CustomerName ?? "Pelanggan Umum"))</td>
+                        <td><span class="badge-soft-neutral">@sale.MetodePembayaran</span></td>
+                        <td>@FormatUtil.ToRupiah(sale.SubTotal)</td>
+                        <td class="small" style="color: var(--text-muted);">-@FormatUtil.ToRupiah(sale.Diskon) / +@FormatUtil.ToRupiah(sale.PPN)</td>
+                        <td class="fw-bold">@FormatUtil.ToRupiah(sale.Total)</td>
+                        <td>
+                            @{
+                                string? piutangStatus = null;
+                                var piutangMap = ViewBag.PiutangStatus as Dictionary<int, string>;
+                                if (piutangMap != null) piutangMap.TryGetValue(sale.SaleID, out piutangStatus);
+                            }
+                            @if (sale.Status == "Void")
+                            {
+                                <span class="badge-soft-danger">Void</span>
+                            }
+                            else if (piutangStatus == "Belum")
+                            {
+                                <span class="badge-soft-warning" title="Transaksi kredit, belum ada cicilan dibayar">Kredit - Belum Lunas</span>
+                            }
+                            else if (piutangStatus == "Sebagian")
+                            {
+                                <span class="badge-soft-warning" title="Transaksi kredit, cicilan baru sebagian">Kredit - Cicilan Berjalan</span>
+                            }
+                            else
+                            {
+                                <span class="badge-soft-success">Selesai</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a asp-controller="Penjualan" asp-action="Detail" asp-route-noNota="@sale.NoNota" class="btn-pro btn-pro-outline" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;">
+                                    <i class="fa-solid fa-eye"></i> Detail
+                                </a>
+                                @if (sale.Status != "Void")
+                                {
+                                    <button type="button" class="btn-pro btn-pro-danger" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;" onclick="openVoidModal(@sale.SaleID, '@sale.NoNota')">
+                                        <i class="fa-solid fa-ban"></i> Void
+                                    </button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Void Modal -->
+<div class="modal fade" id="voidModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Penjualan" asp-action="Void" method="post">
+                <input type="hidden" id="voidSaleId" name="saleId" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-ban me-2" style="color: #DC2626;"></i> Pembatalan (Void)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">Membatalkan nota <strong id="voidNotaText" style="color: #DC2626;"></strong>? Stok akan dikembalikan otomatis.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Alasan Pembatalan</label>
+                        <input type="text" name="reason" class="form-control" placeholder="Contoh: Salah input barang" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-danger">Proses Void</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openVoidModal(id, nota) {
+            document.getElementById('voidSaleId').value = id;
+            document.getElementById('voidNotaText').innerText = nota;
+            var modal = new bootstrap.Modal(document.getElementById('voidModal'));
+            modal.show();
+        }
+    </script>
+}

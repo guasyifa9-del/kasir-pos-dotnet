@@ -1,0 +1,35 @@
+@model KasirApp.Data.Entities.Supplier
+@{
+    ViewData["Title"] = "Detail Supplier - " + Model.SupplierName;
+}
+
+<div class="card-custom p-4 max-w-4xl mx-auto">
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom" style="border-color: var(--border-light) !important;">
+        <div>
+            <h5 class="fw-bold m-0" style="color: var(--color-primary);"><i class="fa-solid fa-truck-field me-2"></i> Detail Supplier: @Model.SupplierName</h5>
+            <small class="text-muted" style="font-size: 0.78rem;">ID Supplier: #@Model.SupplierID | Tanggal Didaftarkan: @FormatUtil.ToDisplayDate(Model.CreatedDate)</small>
+        </div>
+        <a asp-action="Index" class="btn-pro btn-pro-outline text-decoration-none">
+            <i class="fa-solid fa-arrow-left me-1"></i> Kembali
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <h6 class="fw-semibold mb-2" style="font-size: 0.85rem; color: var(--text-secondary);">Informasi Utama</h6>
+            <div class="p-3 rounded-3" style="background: var(--bg-muted); border: 1px solid var(--border-color);">
+                <div class="fw-bold mb-1" style="font-size: 0.95rem;">@Model.SupplierName</div>
+                <div style="font-size: 0.82rem;" class="mb-1"><i class="fa-solid fa-phone me-2 text-muted"></i> Telepon: <strong>@(string.IsNullOrEmpty(Model.Phone) ? "-" : Model.Phone)</strong></div>
+                <div style="font-size: 0.82rem;" class="mb-1"><i class="fa-solid fa-envelope me-2 text-muted"></i> Email: <strong>@(string.IsNullOrEmpty(Model.Email) ? "-" : Model.Email)</strong></div>
+                <div style="font-size: 0.82rem;"><i class="fa-solid fa-location-dot me-2 text-muted"></i> Alamat: <strong>@(string.IsNullOrEmpty(Model.Address) ? "-" : Model.Address)</strong></div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <h6 class="fw-semibold mb-2" style="font-size: 0.85rem; color: var(--text-secondary);">Syarat & Keuangan</h6>
+            <div class="p-3 rounded-3" style="background: var(--bg-muted); border: 1px solid var(--border-color);">
+                <div style="font-size: 0.82rem;" class="mb-1">Syarat Pembayaran: <span class="badge-soft-info">@Model.PaymentTerm</span></div>
+                <div style="font-size: 0.82rem;"><i class="fa-solid fa-circle-check me-1 text-success"></i> Status Supplier: <span class="badge-soft-success">@Model.Status</span></div>
+            </div>
+        </div>
+    </div>
+</div>

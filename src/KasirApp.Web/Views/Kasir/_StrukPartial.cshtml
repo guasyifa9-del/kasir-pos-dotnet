@@ -1,0 +1,567 @@
+@model KasirApp.Data.Entities.Sale
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@inject KasirApp.Data.Repositories.IUnitOfWork UnitOfWork
+
+@if (Model == null) return;
+
+@{
+    var storeName = Configuration["StoreProfile:StoreName"] ?? "Gaya Cell";
+    if (storeName.ToLower() == "gaya cell") storeName = "Gaya Cell";
+    var storeAddress = Configuration["StoreProfile:Address"] ?? "Jl. Contoh No. 123, Kota Demo";
+    var storePhone = Configuration["StoreProfile:Phone"] ?? "0812-0000-0000";
+    string pMethod = Model?.MetodePembayaran ?? "Cash";
+    bool isCredit = pMethod == "CustomerCredit" || pMethod.Contains("Kredit") || pMethod.Contains("Piutang");
+    decimal sisaPiutang = (Model?.Total ?? 0) - (Model?.Dibayar ?? 0);
+    if (sisaPiutang < 0) sisaPiutang = 0;
+
+    // Extract Kasir Shift Operator Name if present in Keterangan
+    string kasirName = Model?.User?.FullName ?? "Admin POS";
+    string? shiftInfo = null;
+    if (!string.IsNullOrEmpty(Model?.Keterangan) && Model.Keterangan.Contains("Kasir Shift:"))
+    {
+        var parts = Model.Keterangan.Split('|');
+        var operatorPart = parts.FirstOrDefault(p => p.Contains("Kasir Shift:"));
+        if (operatorPart != null)
+        {
+            var nameOnly = operatorPart.Replace("Kasir Shift:", "").Trim();
+            if (!string.IsNullOrEmpty(nameOnly))
+            {
+                var bracketIdx = nameOnly.IndexOf('[');
+                if (bracketIdx > -1)
+                {
+                    kasirName = nameOnly.Substring(0, bracketIdx).Trim();
+                    shiftInfo = nameOnly.Substring(bracketIdx)
+                        .Replace("[", "").Replace("]", "")
+                        .Replace("Luar Shift", "Shift")
+                        .Replace("Shift Pagi", "Pagi").Replace("Shift Siang", "Siang").Replace("Shift Malam", "Malam")
+                        .Trim();
+                }
+                else
+                {
+                    kasirName = nameOnly;
+                }
+            }
+        }
+    }
+
+    // Work Order / Jasa Service info
+    var serviceWorkOrders = (Model != null && Model.SaleID > 0)
+        ? UnitOfWork.Perakitans.Find(p => p.SaleID == Model.SaleID).ToList()
+        : new List<KasirApp.Data.Entities.Perakitan>();
+
+    bool hasService = serviceWorkOrders.Any() || (Model?.Details.Any(d => d.Item != null && (d.Item.ItemType == "Jasa" || d.Item.Category.Contains("Jasa"))) ?? false);
+
+    string displayCustomerName = Model?.Customer?.CustomerName ?? "Pelanggan Umum";
+    var customCustName = serviceWorkOrders.FirstOrDefault(w => !string.IsNullOrWhiteSpace(w.NamaPelanggan))?.NamaPelanggan;
+    var customCustPhone = serviceWorkOrders.FirstOrDefault(w => !string.IsNullOrWhiteSpace(w.NoHP))?.NoHP;
+    var customCustEstimasi = serviceWorkOrders.FirstOrDefault(w => !string.IsNullOrWhiteSpace(w.EstimasiSelesai))?.EstimasiSelesai;
+    if (!string.IsNullOrWhiteSpace(customCustName))
+    {
+        displayCustomerName = customCustName;
+    }
+    else if (!string.IsNullOrWhiteSpace(Model?.NamaPelanggan))
+    {
+        displayCustomerName = Model.NamaPelanggan;
+    }
+    else if (string.IsNullOrWhiteSpace(displayCustomerName) || displayCustomerName.Contains("Pelanggan Umum"))
+    {
+        displayCustomerName = "Pelanggan Umum";
+    }
+
+    bool allServicesDone = hasService && serviceWorkOrders.Any() && serviceWorkOrders.All(w => string.Equals(w.Status, "Selesai", StringComparison.OrdinalIgnoreCase));
+    DateTime? maxTanggalSelesai = serviceWorkOrders.Where(w => w.TanggalSelesai.HasValue).Select(w => w.TanggalSelesai!.Value).OrderByDescending(t => t).FirstOrDefault();
+}
+
+<style>
+    .thermal-dashed, .receipt-divider {
+        border-top: 1px dashed #000;
+        margin: 6px 0;
+        width: 100%;
+    }
+    @@media screen {
+        .receipt-container {
+            width: 420px !important;
+            max-width: 420px !important;
+            margin: 0 auto !important;
+            padding: 24px 22px !important;
+            background: #fff !important;
+            color: #000 !important;
+            font-family: 'Courier New', Courier, monospace !important;
+            font-size: 15.5px !important;
+            line-height: 1.4 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1) !important;
+            box-sizing: border-box !important;
+        }
+        .receipt-container.paper-58mm,
+        .receipt-container.paper-80mm {
+            width: 420px !important;
+            max-width: 420px !important;
+            font-size: 15.5px !important;
+        }
+        .receipt-container,
+        .receipt-container * {
+            font-family: 'Courier New', Courier, monospace !important;
+        }
+        .receipt-container div:not(.thermal-header-container):not(.thermal-store-address),
+        .receipt-container span,
+        .receipt-container p:not(.thermal-store-address),
+        .receipt-container td,
+        .receipt-container th,
+        .receipt-container table {
+            font-size: 15px !important;
+            line-height: 1.35 !important;
+        }
+        .receipt-container h5 {
+            font-size: 20px !important;
+        }
+        .receipt-container h5.thermal-store-name {
+            font-size: 14px !important;
+            line-height: 1.1 !important;
+        }
+        .receipt-container .thermal-store-address {
+            font-size: 11.5px !important;
+            line-height: 1.15 !important;
+        }
+        .receipt-container small,
+        .receipt-container .small,
+        .receipt-container [style*="font-size: 9"],
+        .receipt-container [style*="font-size: 8"],
+        .receipt-container [style*="font-size: 10"] {
+            font-size: 13.5px !important;
+        }
+    }
+    @@media print {
+        .receipt-container {
+            width: 100% !important;
+            margin: 0 auto !important;
+            padding: 2mm 3mm !important;
+            box-sizing: border-box !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+        }
+        .paper-58mm {
+            max-width: 58mm !important;
+            font-size: 10px !important;
+        }
+        .paper-80mm {
+            max-width: 80mm !important;
+            font-size: 12px !important;
+        }
+    }
+    .thermal-header-container {
+        text-align: center !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        width: 100% !important;
+    }
+    .thermal-logo, 
+    .thermal-store-name,
+    .thermal-store-address {
+        text-align: center !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        display: block !important;
+        width: 100% !important;
+    }
+</style>
+
+<div class="receipt-container receipt-box print-mode-thermal p-3 bg-white text-dark shadow-sm rounded-3 text-start" id="printableReceipt">
+    <!-- Store Header -->
+    <div class="thermal-header-container text-center mb-1" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;">
+        <img src="/images/logo.png" alt="Gaya Cell Logo" class="thermal-logo" style="max-height: 45px; width: auto; object-fit: contain; margin-bottom: 2px;" />
+        <h5 class="thermal-store-name fw-bold m-0 text-uppercase" style="letter-spacing: 0.5px; font-size: 16px; line-height: 1.1; color: #0F172A;">@storeName</h5>
+        <div class="thermal-store-address" style="font-size: 9px; line-height: 1.1; margin-top: 2px; margin-bottom: 2px; color: #475569; font-weight: 700;">POINT OF SALE SYSTEM</div>
+        <div class="thermal-store-address text-muted" style="font-size: 9.5px; line-height: 1.1; margin-bottom: 1px;">@storeAddress</div>
+        <div class="thermal-store-address text-muted" style="font-size: 9.5px; line-height: 1.1;">Telp / WA: @storePhone</div>
+        <div class="thermal-dashed" style="margin-top: 4px;"></div>
+    </div>
+
+    @if (Model?.Status == "Void")
+    {
+        <div class="text-center p-2 mb-2 fw-bold" style="font-size: 13px; letter-spacing: 1px; border: 3px double #000; color: #000;">
+            *** TRANSAKSI DIBATALKAN (VOID) ***<br />
+            <span style="font-size: 9px; font-weight: 600;">Struk ini TIDAK BERLAKU sebagai bukti pembayaran</span>
+        </div>
+    }
+
+    @if (isCredit)
+    {
+        <div class="text-center bg-dark text-white p-1 mb-2 fw-bold" style="font-size: 10.5px; letter-spacing: 0.5px;">
+            *** NOTA PIUTANG / KREDIT ***
+        </div>
+    }
+
+    <!-- Transaction Metadata -->
+    <div class="mb-2" style="font-size: 10.5px;">
+        <div class="d-flex justify-content-between">
+            <span class="text-muted">No Nota:</span>
+            <span class="fw-bold text-dark">@(Model?.NoNota ?? "-")</span>
+        </div>
+        <div class="d-flex justify-content-between">
+            <span class="text-muted">Tanggal:</span>
+            <span class="text-dark">@(Model != null ? Model.TanggalTransaksi.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+        </div>
+        <div class="d-flex justify-content-between">
+            <span class="text-muted">Kasir:</span>
+            <span class="fw-bold text-dark">@kasirName</span>
+        </div>
+        @if (!string.IsNullOrEmpty(shiftInfo))
+        {
+            <div class="text-end text-muted" style="font-size: 9px; font-style: italic;">(@shiftInfo)</div>
+        }
+        <div class="d-flex justify-content-between">
+            <span class="text-muted">Pelanggan:</span>
+            <span class="fw-bold text-dark" style="word-break: break-word;">@displayCustomerName</span>
+        </div>
+        @if (hasService)
+        {
+            if (!string.IsNullOrWhiteSpace(customCustPhone))
+            {
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">No HP:</span>
+                    <span class="fw-bold text-dark">@customCustPhone</span>
+                </div>
+            }
+            if (!string.IsNullOrWhiteSpace(customCustEstimasi))
+            {
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">Estimasi Selesai:</span>
+                    <span class="fw-bold text-dark">@customCustEstimasi</span>
+                </div>
+            }
+            <div class="d-flex justify-content-between">
+                <span class="text-muted">Status Jasa:</span>
+                <span class="fw-bold @(allServicesDone ? "text-success" : "text-warning")">@(allServicesDone ? "Selesai" : "Diproses")</span>
+            </div>
+            <div class="d-flex justify-content-between">
+                <span class="text-muted">Selesai Pukul:</span>
+                <span class="fw-bold text-dark">@(allServicesDone && maxTanggalSelesai.HasValue ? maxTanggalSelesai.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+            </div>
+        }
+        <div class="thermal-dashed"></div>
+    </div>
+
+    <!-- Purchased Items Table -->
+    <table class="receipt-table w-100 mb-1" style="font-size: 10.5px;">
+        <thead>
+            <tr style="border-bottom: 1px dashed #000;">
+                <th class="text-start py-1">Item</th>
+                <th class="text-center py-1" style="width: 22%;">Qty</th>
+                <th class="text-end py-1" style="width: 38%;">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var detail in Model?.Details ?? Enumerable.Empty<KasirApp.Data.Entities.SaleDetail>())
+            {
+                <tr>
+                    <td colspan="3" class="pt-1 fw-bold text-dark" style="word-break: break-word; font-size: 11px;">
+                        @(detail.Item?.ItemName ?? "Item Aksesoris")
+                        @if (!string.IsNullOrWhiteSpace(detail.Catatan))
+                        {
+                            <div class="fw-normal text-muted fst-italic" style="font-size: 9px;">* (@detail.Catatan)</div>
+                        }
+                        @if (detail.Diskon > 0)
+                        {
+                            decimal discPerItem = detail.Qty > 0 ? (detail.Diskon / detail.Qty) : detail.Diskon;
+                            if (detail.Qty > 1)
+                            {
+                                <div class="fw-normal text-danger mt-1" style="font-size: 9px;">(Disc @FormatUtil.ToRupiah(discPerItem)/pcs x @detail.Qty = -@FormatUtil.ToRupiah(detail.Diskon))</div>
+                            }
+                            else
+                            {
+                                <div class="fw-normal text-danger mt-1" style="font-size: 9px;">(Disc: -@FormatUtil.ToRupiah(detail.Diskon))</div>
+                            }
+                        }
+                    </td>
+                </tr>
+                <tr style="border-bottom: 1px dotted #CBD5E1;">
+                    <td class="text-muted ps-1" style="font-size: 10px; white-space: nowrap;">
+                        @@ @FormatUtil.ToRupiah(detail.HargaSatuan)
+                    </td>
+                    <td class="text-center fw-bold text-dark" style="white-space: nowrap;">@detail.Qty</td>
+                    <td class="text-end fw-bold text-dark" style="white-space: nowrap;">@FormatUtil.ToRupiah(detail.Subtotal)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="thermal-dashed"></div>
+
+    <!-- Totals Summary -->
+    <div class="lh-sm mb-2" style="font-size: 11px;">
+        <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Subtotal:</span>
+            <span class="fw-semibold text-dark">@FormatUtil.ToRupiah(Model?.SubTotal ?? 0)</span>
+        </div>
+        @if ((Model?.Diskon ?? 0) > 0)
+        {
+            <div class="d-flex justify-content-between text-danger mb-1">
+                <span>Diskon:</span>
+                <span>-@FormatUtil.ToRupiah(Model?.Diskon ?? 0)</span>
+            </div>
+        }
+        @if ((Model?.PPN ?? 0) > 0)
+        {
+            <div class="d-flex justify-content-between text-primary mb-1">
+                <span>PPN:</span>
+                <span>+@FormatUtil.ToRupiah(Model?.PPN ?? 0)</span>
+            </div>
+        }
+        
+        <!-- Clean Total Tagihan Single Line -->
+        <div class="d-flex justify-content-between align-items-center fw-bold text-dark py-1 my-1 border-top border-bottom border-dark" style="font-size: 13px;">
+            <span>TOTAL:</span>
+            <span>@FormatUtil.ToRupiah(Model?.Total ?? 0)</span>
+        </div>
+
+        @if (isCredit)
+        {
+            <div class="d-flex justify-content-between text-dark fw-bold mt-1">
+                <span>Uang Muka (DP):</span>
+                <span>@FormatUtil.ToRupiah(Model?.Dibayar ?? 0)</span>
+            </div>
+            <div class="d-flex justify-content-between fw-bold text-danger mt-2 border-top border-dark pt-2" style="font-size: 12px;">
+                <span>SISA PIUTANG:</span>
+                <span>@FormatUtil.ToRupiah(sisaPiutang)</span>
+            </div>
+            <div class="text-center text-danger fw-bold mt-2" style="font-size: 10px;">
+                STATUS: BELUM LUNAS (PIUTANG)
+            </div>
+        }
+        else
+        {
+            <div class="d-flex justify-content-between text-muted mt-1">
+                <span>Bayar (@(Model?.MetodePembayaran ?? "Cash")):</span>
+                <span class="text-dark">@FormatUtil.ToRupiah(Model?.Dibayar ?? 0)</span>
+            </div>
+            <div class="d-flex justify-content-between text-muted">
+                <span>Kembalian:</span>
+                <span class="fw-bold text-dark">@FormatUtil.ToRupiah(Model?.Kembali ?? 0)</span>
+            </div>
+        }
+    </div>
+
+    <!-- Footer -->
+    <div class="thermal-dashed"></div>
+    <div class="text-center text-muted mt-2" style="font-size: 9.5px; line-height: 1.3;">
+        <p class="mb-1 fw-bold text-dark">Terima Kasih Atas Kunjungan Anda!</p>
+        <p class="mb-0">Barang yang sudah dibeli tidak dapat ditukar/dikembalikan tanpa nota resmi.</p>
+    </div>
+</div>
+
+<!-- Dedicated Full A4 Paper Print Template (Faktur / Nota Penjualan) -->
+<div id="printableNotaA4" style="display: none;" class="print-mode-a4">
+    <div class="a4-nota-container" style="padding: 10px; font-family: 'Inter', system-ui, -apple-system, sans-serif; color: #0F172A; line-height: 1.4; background: #fff; width: 100%; max-width: 100%; box-sizing: border-box; margin: 0; min-height: auto;">
+        @if (Model?.Status == "Void")
+        {
+            <div class="text-center" style="border: 3px double #DC2626; color: #DC2626; font-weight: 800; padding: 8px; margin-bottom: 12px; font-size: 15px; letter-spacing: 1px;">
+                *** TRANSAKSI DIBATALKAN (VOID) — NOTA INI TIDAK BERLAKU ***
+            </div>
+        }
+        <!-- Header -->
+        <table style="width: 100%; border-bottom: 2.5px solid #0F172A; padding-bottom: 12px; margin-bottom: 15px;">
+            <tr>
+                <td style="vertical-align: top; width: 55%;">
+                    <div style="display: flex; align-items: center; gap: 14px;">
+                        <img src="/images/logo.png" alt="Logo" style="height: 85px; width: auto; object-fit: contain;" />
+                        <div>
+                            <h3 style="margin: 0; font-weight: 800; font-size: 22px; text-transform: uppercase; color: #0F172A; letter-spacing: 0.5px;">@storeName</h3>
+                            <div style="font-size: 11px; font-weight: 700; color: #4F46E5; text-transform: uppercase; letter-spacing: 0.5px;">Point of Sale & Cellular Accessories System</div>
+                            <div style="font-size: 11px; color: #475569; margin-top: 2px;">@storeAddress</div>
+                            <div style="font-size: 11px; color: #475569;">Telp / WA: <strong>@storePhone</strong></div>
+                        </div>
+                    </div>
+                </td>
+                <td style="vertical-align: top; text-align: right; width: 45%;">
+                    <h2 style="margin: 0; font-weight: 800; font-size: 20px; color: #0F172A; text-transform: uppercase; letter-spacing: 1px;">FAKTUR PENJUALAN</h2>
+                    <div style="font-size: 14px; font-weight: 800; color: #4F46E5; margin-top: 4px;">NO: @(Model?.NoNota ?? "-")</div>
+                    <div style="font-size: 11px; color: #475569; margin-top: 4px;">Tanggal: <strong>@(Model != null ? Model.TanggalTransaksi.ToString("dd/MM/yyyy HH:mm") : "-")</strong></div>
+                    <div style="font-size: 11px; color: #475569;">Kasir: <strong>@kasirName</strong>@(!string.IsNullOrEmpty(shiftInfo) ? $" ({shiftInfo})" : "")</div>
+                    <div style="margin-top: 6px;">
+                        @if (isCredit)
+                        {
+                            <span style="display: inline-block; padding: 4px 12px; background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; font-weight: 700; font-size: 14px; border-radius: 4px;">STATUS: BELUM LUNAS (KREDIT)</span>
+                        }
+                        else
+                        {
+                            <span style="display: inline-block; padding: 4px 12px; background: #F0FDF4; color: #16A34A; border: 1px solid #BBF7D0; font-weight: 700; font-size: 14px; border-radius: 4px;">STATUS: LUNAS (@(pMethod.ToUpper()))</span>
+                        }
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- Customer & Payment Metadata Box -->
+        <table style="width: 100%; margin-bottom: 18px; border-collapse: collapse;">
+            <tr>
+                <td style="vertical-align: top; width: 50%; padding-right: 8px;">
+                    <div style="background: #F8FAFC; border: 1px solid #CBD5E1; padding: 10px 14px; border-radius: 6px;">
+                        <div style="font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Kepada Yth (Pelanggan):</div>
+                        <div style="font-size: 14px; font-weight: 700; color: #0F172A;">@displayCustomerName</div>
+                        @if (hasService)
+                        {
+                            if (!string.IsNullOrWhiteSpace(customCustPhone))
+                            {
+                                <div style="font-size: 11px; color: #475569; margin-top: 2px;">No. HP Pelanggan: <strong>@customCustPhone</strong></div>
+                            }
+                            if (!string.IsNullOrWhiteSpace(customCustEstimasi))
+                            {
+                                <div style="font-size: 11px; color: #475569;">Estimasi Selesai: <strong>@customCustEstimasi</strong></div>
+                            }
+                            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Status Pekerjaan Jasa: <strong>@(allServicesDone ? "Selesai" : "Diproses")</strong></div>
+                            <div style="font-size: 11px; color: #475569;">Selesai Pukul: <strong>@(allServicesDone && maxTanggalSelesai.HasValue ? maxTanggalSelesai.Value.ToString("dd/MM/yyyy HH:mm") : "-")</strong></div>
+                        }
+                        <div style="font-size: 11px; color: #475569; margin-top: 2px;">Tipe Pelanggan: <strong>@(Model?.Customer?.CustomerType ?? "Retail")</strong></div>
+                        <div style="font-size: 11px; color: #475569;">No. Telepon: <strong>@(Model?.Customer?.Phone ?? "-")</strong></div>
+                    </div>
+                </td>
+                <td style="vertical-align: top; width: 50%; padding-left: 8px;">
+                    <div style="background: #F8FAFC; border: 1px solid #CBD5E1; padding: 10px 14px; border-radius: 6px;">
+                        <div style="font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Ringkasan Pembayaran:</div>
+                        <div style="font-size: 11px; color: #475569;">Metode Pembayaran: <strong>@(Model?.MetodePembayaran ?? "Cash")</strong></div>
+                        <div style="font-size: 11px; color: #475569;">Uang Diterima / DP: <strong>@FormatUtil.ToRupiah(Model?.Dibayar ?? 0)</strong></div>
+                        <div style="font-size: 11px; color: #475569;">Kembalian / Sisa: <strong>@(isCredit ? FormatUtil.ToRupiah(sisaPiutang) : FormatUtil.ToRupiah(Model?.Kembali ?? 0))</strong></div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- Purchased Items Table Grid (Full Width) -->
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12px;">
+            <thead>
+                <tr style="background: #0F172A; color: #FFFFFF;">
+                    <th style="padding: 9px 10px; text-align: center; width: 40px; border: 1px solid #0F172A;">No</th>
+                    <th style="padding: 9px 10px; text-align: left; width: 120px; border: 1px solid #0F172A;">SKU / Kode</th>
+                    <th style="padding: 9px 10px; text-align: left; border: 1px solid #0F172A;">Nama Produk / Aksesoris / Jasa</th>
+                    <th style="padding: 9px 10px; text-align: right; width: 120px; border: 1px solid #0F172A;">Harga Satuan</th>
+                    <th style="padding: 9px 10px; text-align: center; width: 50px; border: 1px solid #0F172A;">Qty</th>
+                    <th style="padding: 9px 10px; text-align: right; width: 100px; border: 1px solid #0F172A;">Diskon</th>
+                    <th style="padding: 9px 10px; text-align: right; width: 130px; border: 1px solid #0F172A;">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int no = 1; }
+                @foreach (var detail in Model?.Details ?? Enumerable.Empty<KasirApp.Data.Entities.SaleDetail>())
+                {
+                    <tr style="border-bottom: 1px solid #E2E8F0;">
+                        <td style="padding: 8px 10px; text-align: center; border: 1px solid #CBD5E1;">@no</td>
+                        <td style="padding: 8px 10px; border: 1px solid #CBD5E1; font-family: monospace; font-size: 11px;">@(detail.Item?.SKU ?? "-")</td>
+                        <td style="padding: 8px 10px; border: 1px solid #CBD5E1; font-weight: 600;">
+                            @(detail.Item?.ItemName ?? "Item Aksesoris")
+                            @if (!string.IsNullOrWhiteSpace(detail.Catatan))
+                            {
+                                <div style="font-size: 10.5px; color: #64748B; font-weight: 400; font-style: italic; margin-top: 2px;">* Catatan: @detail.Catatan</div>
+                            }
+                        </td>
+                        <td style="padding: 8px 10px; text-align: right; border: 1px solid #CBD5E1;">@FormatUtil.ToRupiah(detail.HargaSatuan)</td>
+                        <td style="padding: 8px 10px; text-align: center; border: 1px solid #CBD5E1; font-weight: 700;">@detail.Qty</td>
+                        <td style="padding: 8px 10px; text-align: right; border: 1px solid #CBD5E1; color: #DC2626;">
+                            @if (detail.Diskon > 0)
+                            {
+                                <span>-@FormatUtil.ToRupiah(detail.Diskon)</span>
+                                @if (detail.Qty > 1)
+                                {
+                                    decimal discPerPcs = detail.Diskon / detail.Qty;
+                                    <div style="font-size: 10px; color: #64748B;">(@@ @FormatUtil.ToRupiah(discPerPcs)/pcs)</div>
+                                }
+                            }
+                            else
+                            {
+                                <span>-</span>
+                            }
+                        </td>
+                        <td style="padding: 8px 10px; text-align: right; border: 1px solid #CBD5E1; font-weight: 700;">@FormatUtil.ToRupiah(detail.Subtotal)</td>
+                    </tr>
+                    no++;
+                }
+            </tbody>
+        </table>
+
+        <!-- Totals & Notes Section -->
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+            <tr>
+                <td style="vertical-align: top; width: 55%; padding-right: 20px;">
+                    @if (!string.IsNullOrEmpty(Model?.Keterangan))
+                    {
+                        <div style="background: #F8FAFC; border: 1px solid #CBD5E1; padding: 10px; border-radius: 6px; font-size: 11px; margin-bottom: 12px;">
+                            <strong style="color: #0F172A;">Catatan Transaksi / Service:</strong><br />
+                            @Model?.Keterangan
+                        </div>
+                    }
+                    <div style="font-size: 10.5px; color: #64748B; line-height: 1.45; background: #F8FAFC; padding: 10px; border-radius: 6px; border: 1px dashed #CBD5E1;">
+                        <strong style="color: #0F172A;">Syarat & Ketentuan Toko:</strong><br />
+                        1. Barang yang telah dibeli tidak dapat ditukar/dikembalikan tanpa nota resmi ini.<br />
+                        2. Garansi berlaku sesuai ketentuan masing-masing produk (wajib membawa nota asli ini).<br />
+                        3. Terima kasih atas kepercayaan Anda berbelanja di Gaya Cell!
+                    </div>
+                </td>
+                <td style="vertical-align: top; width: 45%;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                        <tr>
+                            <td style="padding: 5px 8px; color: #475569;">Subtotal Barang:</td>
+                            <td style="padding: 5px 8px; text-align: right; font-weight: 600;">@FormatUtil.ToRupiah(Model?.SubTotal ?? 0)</td>
+                        </tr>
+                        @if ((Model?.Diskon ?? 0) > 0)
+                        {
+                            <tr>
+                                <td style="padding: 5px 8px; color: #DC2626;">Potongan Diskon:</td>
+                                <td style="padding: 5px 8px; text-align: right; color: #DC2626; font-weight: 600;">-@FormatUtil.ToRupiah(Model?.Diskon ?? 0)</td>
+                            </tr>
+                        }
+                        @if ((Model?.PPN ?? 0) > 0)
+                        {
+                            <tr>
+                                <td style="padding: 5px 8px; color: #2563EB;">PPN:</td>
+                                <td style="padding: 5px 8px; text-align: right; color: #2563EB; font-weight: 600;">+@FormatUtil.ToRupiah(Model?.PPN ?? 0)</td>
+                            </tr>
+                        }
+                        <tr style="border-top: 2px solid #0F172A; border-bottom: 2px solid #0F172A;">
+                            <td style="padding: 8px; font-size: 14px; font-weight: 800; color: #0F172A;">TOTAL TAGIHAN:</td>
+                            <td style="padding: 8px; text-align: right; font-size: 16px; font-weight: 800; color: #0F172A;">@FormatUtil.ToRupiah(Model?.Total ?? 0)</td>
+                        </tr>
+                        @if (isCredit)
+                        {
+                            <tr>
+                                <td style="padding: 5px 8px; color: #475569;">Uang Muka (DP):</td>
+                                <td style="padding: 5px 8px; text-align: right; font-weight: 600;">@FormatUtil.ToRupiah(Model?.Dibayar ?? 0)</td>
+                            </tr>
+                            <tr style="color: #DC2626; font-weight: 700;">
+                                <td style="padding: 6px 8px;">SISA PIUTANG:</td>
+                                <td style="padding: 6px 8px; text-align: right; font-size: 13.5px;">@FormatUtil.ToRupiah(sisaPiutang)</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            <tr>
+                                <td style="padding: 5px 8px; color: #475569;">Dibayar (@(Model?.MetodePembayaran ?? "Cash")):</td>
+                                <td style="padding: 5px 8px; text-align: right; font-weight: 600;">@FormatUtil.ToRupiah(Model?.Dibayar ?? 0)</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 5px 8px; color: #475569;">Kembalian:</td>
+                                <td style="padding: 5px 8px; text-align: right; font-weight: 700; color: #0F172A;">@FormatUtil.ToRupiah(Model?.Kembali ?? 0)</td>
+                            </tr>
+                        }
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        <!-- Signatures Box -->
+        <table style="width: 100%; text-align: center; font-size: 11px; margin-top: 30px;">
+            <tr>
+                <td style="width: 50%;">
+                    <div style="color: #64748B;">Penerima / Pelanggan,</div>
+                    <div style="height: 60px;"></div>
+                    <div style="font-weight: 700; color: #0F172A;">( @(Model?.Customer?.CustomerName ?? "Pelanggan") )</div>
+                </td>
+                <td style="width: 50%;">
+                    <div style="color: #64748B;">Hormat Kami / Kasir Toko,</div>
+                    <div style="height: 60px;"></div>
+                    <div style="font-weight: 700; color: #0F172A;">( @kasirName )</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+</div>
+

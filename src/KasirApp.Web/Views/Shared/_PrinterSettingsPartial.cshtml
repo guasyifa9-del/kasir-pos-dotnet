@@ -1,0 +1,430 @@
+<!-- Modal Pengaturan Printer ESC/POS -->
+<div class="modal fade" id="printerSettingsModal" tabindex="-1" aria-labelledby="printerSettingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header" style="background: var(--bg-card); border-bottom: 1px solid var(--border-color);">
+                <h5 class="modal-title fw-semibold" id="printerSettingsModalLabel" style="font-size: 0.95rem; color: var(--text-primary);">
+                    <i class="fa-solid fa-print me-2" style="color: var(--color-primary);"></i> Pengaturan Printer Thermal (ESC/POS)
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div id="printerSettingsLoading" class="text-center py-4">
+                    <i class="fa-solid fa-spinner fa-spin fs-3 mb-2" style="color: var(--color-primary);"></i>
+                    <div class="text-muted small">Memuat daftar perangkat printer...</div>
+                </div>
+
+                <div id="printerSettingsForm" class="d-none">
+                    <!-- Status Alert Banner -->
+                    <div id="printerSettingsAlert" class="alert d-none mb-3 py-2 px-3" style="font-size: 0.8rem;" role="alert"></div>
+
+                    <!-- Pilihan Mode Koneksi -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold mb-2" style="font-size: 0.82rem;">
+                            <i class="fa-solid fa-network-wired me-1" style="color: var(--color-primary);"></i> Mode Koneksi Printer
+                        </label>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="p-2 border rounded-3 d-flex align-items-center gap-2 cursor-pointer w-100 h-100" style="background: var(--bg-muted); cursor: pointer;" id="labelModeCOM">
+                                    <input type="radio" name="printerMode" id="modeCOM" value="COM" onchange="onPrinterModeChanged('COM')" checked />
+                                    <div>
+                                        <div class="fw-semibold" style="font-size: 0.82rem;"><i class="fa-brands fa-bluetooth text-primary me-1"></i> Bluetooth / COM</div>
+                                        <small class="text-muted d-block" style="font-size: 0.7rem; line-height: 1.2;">Port Serial / RPP02N</small>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <label class="p-2 border rounded-3 d-flex align-items-center gap-2 cursor-pointer w-100 h-100" style="background: var(--bg-muted); cursor: pointer;" id="labelModeWindows">
+                                    <input type="radio" name="printerMode" id="modeWindows" value="Windows" onchange="onPrinterModeChanged('Windows')" />
+                                    <div>
+                                        <div class="fw-semibold" style="font-size: 0.82rem;"><i class="fa-brands fa-windows text-info me-1"></i> Printer Windows</div>
+                                        <small class="text-muted d-block" style="font-size: 0.7rem; line-height: 1.2;">Spooler USB / Driver</small>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dropdown Port COM -->
+                    <div class="mb-3" id="groupComPort">
+                        <label class="form-label fw-semibold" style="font-size: 0.82rem;">
+                            <i class="fa-solid fa-plug me-1" style="color: var(--color-primary);"></i> Port Serial COM (Bluetooth)
+                        </label>
+                        <div class="input-group input-group-sm">
+                            <select id="selectComPort" class="form-select" onchange="checkSelectedComPort()">
+                                <option value="">-- Memuat Port COM --</option>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" onclick="reloadPrinterDevices()" title="Refresh port">
+                                <i class="fa-solid fa-rotate me-1"></i> Refresh
+                            </button>
+                        </div>
+                        <div id="comIncomingWarning" class="alert alert-warning py-1 px-2 mt-2 d-none" style="font-size: 0.73rem; line-height: 1.35;" role="alert">
+                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                            <strong>Perhatian:</strong> Port yang dipilih terdeteksi sebagai <em>Port Masuk (Incoming)</em>. Printer RPP02N memerlukan port bertipe <strong>Outgoing</strong> agar dapat mencetak.
+                        </div>
+                        <div class="p-2 rounded-2 mt-2" style="background: #F8FAFC; border: 1px solid #E2E8F0; font-size: 0.73rem; color: #334155; line-height: 1.35;">
+                            <i class="fa-solid fa-circle-info text-primary me-1"></i>
+                            Pilih port COM bertipe <strong>Outgoing</strong> untuk printer (<strong>Settings &gt; Bluetooth &amp; devices &gt; More Bluetooth settings &gt; COM Ports</strong>).
+                        </div>
+                        <div id="comPortEmptyAlert" class="alert alert-warning py-2 px-3 mt-2 d-none" style="font-size: 0.73rem; line-height: 1.35;" role="alert">
+                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                            <strong>Port COM Tidak Terdeteksi:</strong> Pastikan printer Bluetooth RPP02N sudah dipairing dengan komputer dan memiliki port bertipe <em>Outgoing</em>, lalu klik tombol <strong>Refresh</strong> di atas.
+                        </div>
+                    </div>
+
+                    <!-- Dropdown Windows Printer -->
+                    <div class="mb-3 d-none" id="groupWindowsPrinter">
+                        <label class="form-label fw-semibold" style="font-size: 0.82rem;">
+                            <i class="fa-solid fa-print me-1" style="color: var(--color-primary);"></i> Nama Printer Windows
+                        </label>
+                        <div class="input-group input-group-sm">
+                            <select id="selectWindowsPrinter" class="form-select">
+                                <option value="">-- Memuat Printer Windows --</option>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" onclick="reloadPrinterDevices()" title="Refresh printer">
+                                <i class="fa-solid fa-rotate"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">
+                            Pilih nama printer thermal yang terdaftar di Windows Devices and Printers.
+                        </small>
+                    </div>
+
+                    <!-- Lebar Kertas -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size: 0.82rem;">
+                            <i class="fa-solid fa-receipt me-1" style="color: var(--color-primary);"></i> Lebar Kertas Struk
+                        </label>
+                        <select id="selectColumns" class="form-select form-select-sm">
+                            <option value="32">Thermal 58 mm (32 Kolom - Standar RPP02N)</option>
+                            <option value="48">Thermal 80 mm (48 Kolom)</option>
+                        </select>
+                    </div>
+
+                    <!-- Opsi Tambahan (Logo, Barcode & Auto-Print) -->
+                    <div class="p-2 rounded-3 mb-2" style="background: var(--bg-muted); border: 1px solid var(--border-color);">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" id="checkPrintLogo" checked />
+                            <label class="form-check-label fw-semibold" for="checkPrintLogo" style="font-size: 0.8rem;">
+                                Cetak Logo Toko di Kepala Struk
+                            </label>
+                            <small class="text-muted d-block" style="font-size: 0.7rem;">
+                                Logo hitam-putih tajam di atas nama toko Gaya Cell.
+                            </small>
+                        </div>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" id="checkPrintBarcode" />
+                            <label class="form-check-label fw-semibold" for="checkPrintBarcode" style="font-size: 0.8rem;">
+                                Cetak Barcode Nota di Bawah Struk (Khusus 80mm)
+                            </label>
+                            <small class="text-muted d-block" style="font-size: 0.7rem;">
+                                Barcode garis nomor nota (Code128). Khusus kertas 80mm (pada 58mm otomatis dinonaktifkan agar tidak mencetak simbol acak).
+                            </small>
+                        </div>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="checkAutoPrint" />
+                            <label class="form-check-label fw-semibold" for="checkAutoPrint" style="font-size: 0.8rem;">
+                                Cetak Otomatis Setelah Bayar
+                            </label>
+                            <small class="text-muted d-block" style="font-size: 0.7rem;">
+                                Langsung mencetak 1x setelah kasir menyelesaikan transaksi pembayaran.
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between align-items-center p-2" style="background: var(--bg-muted);">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTestPrint" onclick="testPrintRaw()">
+                    <i class="fa-solid fa-paper-plane me-1"></i> Tes Cetak
+                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">
+                        Batal
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold" id="btnSavePrinterSettings" onclick="savePrinterSettings()">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Simpan Pengaturan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentPrinterSettings = null;
+
+    function openPrinterSettingsModal() {
+        var modalEl = document.getElementById('printerSettingsModal');
+        if (!modalEl) return;
+        var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+        loadPrinterSettings();
+    }
+
+    function onPrinterModeChanged(mode) {
+        let groupCom = document.getElementById('groupComPort');
+        let groupWin = document.getElementById('groupWindowsPrinter');
+        if (mode === 'COM') {
+            if (groupCom) groupCom.classList.remove('d-none');
+            if (groupWin) groupWin.classList.add('d-none');
+        } else {
+            if (groupCom) groupCom.classList.add('d-none');
+            if (groupWin) groupWin.classList.remove('d-none');
+        }
+    }
+
+    function loadPrinterSettings(onComplete) {
+        let loadingEl = document.getElementById('printerSettingsLoading');
+        let formEl = document.getElementById('printerSettingsForm');
+        let alertEl = document.getElementById('printerSettingsAlert');
+        if (alertEl) alertEl.classList.add('d-none');
+        if (loadingEl) loadingEl.classList.remove('d-none');
+        if (formEl) formEl.classList.add('d-none');
+
+        fetch('/Printer/Devices')
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(data => {
+                if (!data || !data.success) {
+                    showPrinterAlert(data?.message || 'Gagal memuat pengaturan printer.', 'danger');
+                    return;
+                }
+                currentPrinterSettings = data.settings || {};
+
+                // 1. Mode
+                let isCom = (currentPrinterSettings.mode !== 'Windows');
+                let modeComRadio = document.getElementById('modeCOM');
+                let modeWinRadio = document.getElementById('modeWindows');
+                if (modeComRadio) modeComRadio.checked = isCom;
+                if (modeWinRadio) modeWinRadio.checked = !isCom;
+                onPrinterModeChanged(isCom ? 'COM' : 'Windows');
+
+                // 2. Populate COM Ports dengan detail Bluetooth & RPP02N
+                let selectCom = document.getElementById('selectComPort');
+                let emptyComAlert = document.getElementById('comPortEmptyAlert');
+                if (selectCom) {
+                    selectCom.innerHTML = '';
+                    let coms = data.comPortDetails || data.comPorts || [];
+                    let hasSavedInList = false;
+                    let recommendedPort = null;
+
+                    if (coms.length === 0) {
+                        selectCom.innerHTML = '<option value="">-- Tidak ada port COM terdeteksi --</option>';
+                        if (emptyComAlert) emptyComAlert.classList.remove('d-none');
+                    } else {
+                        if (emptyComAlert) emptyComAlert.classList.add('d-none');
+                        coms.forEach(p => {
+                            let pVal = (typeof p === 'object' && p !== null) ? p.port : p;
+                            let pDesc = (typeof p === 'object' && p !== null) ? p.description : (p + ' (Serial Port)');
+                            let isRpp = (typeof p === 'object' && p !== null) ? (p.isRpp02n && p.isOutgoing) : false;
+                            let isOut = (typeof p === 'object' && p !== null) ? p.isOutgoing : false;
+
+                            if (!recommendedPort && (isRpp || isOut)) {
+                                recommendedPort = pVal;
+                            }
+
+                            let opt = document.createElement('option');
+                            opt.value = pVal;
+                            opt.text = pDesc;
+                            if (pVal === currentPrinterSettings.comPort) {
+                                opt.selected = true;
+                                hasSavedInList = true;
+                            }
+                            selectCom.appendChild(opt);
+                        });
+                    }
+
+                    // Jika ada port tersimpan tapi tidak ditemukan dalam deteksi Windows saat ini
+                    if (currentPrinterSettings.comPort && !hasSavedInList && coms.length > 0) {
+                        let opt = document.createElement('option');
+                        opt.value = currentPrinterSettings.comPort;
+                        opt.text = currentPrinterSettings.comPort + ' (Tersimpan - Tidak Terdeteksi di Windows)';
+                        opt.selected = true;
+                        selectCom.appendChild(opt);
+                        showPrinterAlert('Port tersimpan (' + currentPrinterSettings.comPort + ') saat ini tidak terdeteksi di Windows. Pastikan printer RPP02N menyala dan terhubung Bluetooth, atau pilih port Outgoing yang tersedia.', 'danger');
+                    } else if (!currentPrinterSettings.comPort && recommendedPort) {
+                        // Jika belum ada port tersimpan, otomatis pilih port RPP02N Outgoing yang disarankan
+                        selectCom.value = recommendedPort;
+                    }
+
+                    checkSelectedComPort();
+                }
+
+                // 3. Populate Windows Printers
+                let selectWin = document.getElementById('selectWindowsPrinter');
+                if (selectWin) {
+                    selectWin.innerHTML = '';
+                    let wins = data.windowsPrinters || [];
+                    if (wins.length === 0) {
+                        selectWin.innerHTML = '<option value="">-- Tidak ada printer terpasang --</option>';
+                    } else {
+                        wins.forEach(p => {
+                            let opt = document.createElement('option');
+                            opt.value = p;
+                            opt.text = p;
+                            if (p === currentPrinterSettings.windowsPrinterName) opt.selected = true;
+                            selectWin.appendChild(opt);
+                        });
+                    }
+                    if (currentPrinterSettings.windowsPrinterName && !wins.includes(currentPrinterSettings.windowsPrinterName)) {
+                        let opt = document.createElement('option');
+                        opt.value = currentPrinterSettings.windowsPrinterName;
+                        opt.text = currentPrinterSettings.windowsPrinterName + ' (Tersimpan)';
+                        opt.selected = true;
+                        selectWin.appendChild(opt);
+                    }
+                }
+
+                // 4. Columns
+                let selCols = document.getElementById('selectColumns');
+                if (selCols) {
+                    selCols.value = (currentPrinterSettings.columns === 48) ? '48' : '32';
+                }
+
+                // 5. Logo, Barcode & AutoPrint
+                let chkLogo = document.getElementById('checkPrintLogo');
+                if (chkLogo) chkLogo.checked = (currentPrinterSettings.printLogo !== false);
+
+                let chkBarcode = document.getElementById('checkPrintBarcode');
+                if (chkBarcode) chkBarcode.checked = !!currentPrinterSettings.printBarcode;
+
+                let chkAuto = document.getElementById('checkAutoPrint');
+                if (chkAuto) chkAuto.checked = !!currentPrinterSettings.autoPrint;
+
+                if (loadingEl) loadingEl.classList.add('d-none');
+                if (formEl) formEl.classList.remove('d-none');
+            })
+            .catch(err => {
+                if (loadingEl) loadingEl.classList.add('d-none');
+                showPrinterAlert('Gagal terhubung ke server printer: ' + err.message, 'danger');
+            })
+            .finally(() => {
+                if (typeof onComplete === 'function') onComplete();
+            });
+    }
+
+    function checkSelectedComPort() {
+        let selectCom = document.getElementById('selectComPort');
+        let warnEl = document.getElementById('comIncomingWarning');
+        if (!selectCom || !warnEl) return;
+        let selectedText = selectCom.options[selectCom.selectedIndex]?.text || '';
+        if (selectedText.includes('Incoming')) {
+            warnEl.classList.remove('d-none');
+        } else {
+            warnEl.classList.add('d-none');
+        }
+    }
+
+    function reloadPrinterDevices() {
+        let btn = document.querySelector('#groupComPort button');
+        let oldHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Mencari...';
+        }
+        loadPrinterSettings(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+        });
+    }
+
+    function savePrinterSettings() {
+        let btn = document.getElementById('btnSavePrinterSettings');
+        let oldHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...';
+        }
+
+        let isCom = document.getElementById('modeCOM')?.checked;
+        let model = {
+            mode: isCom ? 'COM' : 'Windows',
+            comPort: document.getElementById('selectComPort')?.value || 'COM3',
+            windowsPrinterName: document.getElementById('selectWindowsPrinter')?.value || '',
+            columns: parseInt(document.getElementById('selectColumns')?.value || '32'),
+            printLogo: !!document.getElementById('checkPrintLogo')?.checked,
+            printBarcode: !!document.getElementById('checkPrintBarcode')?.checked,
+            hasCutter: false,
+            autoPrint: !!document.getElementById('checkAutoPrint')?.checked
+        };
+
+        fetch('/Printer/Save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(model)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+            if (data && data.success) {
+                showPrinterAlert(data.message || 'Pengaturan berhasil disimpan!', 'success');
+                currentPrinterSettings = model;
+                // Simpan juga flag autoPrint ke window/localStorage jika kasir membutuhkan
+                localStorage.setItem('raw_printer_autoprint', model.autoPrint ? '1' : '0');
+                setTimeout(() => {
+                    var modalEl = document.getElementById('printerSettingsModal');
+                    var modal = bootstrap.Modal.getInstance(modalEl);
+                    if (modal) modal.hide();
+                }, 1200);
+            } else {
+                showPrinterAlert(data?.message || 'Gagal menyimpan pengaturan.', 'danger');
+            }
+        })
+        .catch(err => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+            showPrinterAlert('Error: ' + err.message, 'danger');
+        });
+    }
+
+    function testPrintRaw() {
+        let btn = document.getElementById('btnTestPrint');
+        let oldHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Mencetak...';
+        }
+
+        fetch('/Printer/Test', {
+            method: 'POST'
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+            if (data && data.success) {
+                showPrinterAlert('Tes cetak berhasil dikirim ke printer!', 'success');
+            } else {
+                showPrinterAlert('Tes cetak gagal: ' + (data?.message || 'Tidak ada respon'), 'danger');
+            }
+        })
+        .catch(err => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+            showPrinterAlert('Gagal mengirim perintah tes: ' + err.message, 'danger');
+        });
+    }
+
+    function showPrinterAlert(message, type) {
+        let alertEl = document.getElementById('printerSettingsAlert');
+        let formEl = document.getElementById('printerSettingsForm');
+        if (formEl) formEl.classList.remove('d-none');
+        if (!alertEl) return;
+        alertEl.className = `alert alert-${type === 'success' ? 'success alert-pro-success' : 'danger alert-pro-danger'} mb-3 py-2 px-3`;
+        alertEl.innerHTML = (type === 'success' ? '<i class="fa-solid fa-circle-check me-1"></i> ' : '<i class="fa-solid fa-triangle-exclamation me-1"></i> ') + message;
+        alertEl.classList.remove('d-none');
+    }
+</script>

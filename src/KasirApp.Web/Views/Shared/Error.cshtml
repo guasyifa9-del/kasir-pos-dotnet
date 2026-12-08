@@ -1,0 +1,79 @@
+@model KasirApp.Web.Models.ErrorViewModel
+@{
+    ViewData["Title"] = "Terjadi Kesalahan Sistem";
+}
+
+<div class="card-custom p-4 max-w-4xl mx-auto my-4 shadow-sm border-danger-subtle">
+    <div class="d-flex align-items-center gap-3 mb-3 border-bottom pb-3">
+        <div class="rounded-circle d-flex align-items-center justify-content-center bg-danger-subtle text-danger" style="width: 50px; height: 50px; font-size: 1.5rem; flex-shrink: 0;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+            <h4 class="fw-bold text-danger mb-1">Terjadi Kesalahan Sistem</h4>
+            <p class="text-muted mb-0 small">Aplikasi mengalami kendala saat memproses permintaan Anda.</p>
+        </div>
+    </div>
+
+    @if (ViewBag.ErrorMessage != null)
+    {
+        <div class="alert alert-danger d-flex align-items-start gap-2 mb-3">
+            <i class="fa-solid fa-circle-exclamation mt-1"></i>
+            <div>
+                <strong>Pesan Error:</strong>
+                <div class="mt-1 font-monospace fw-semibold text-break">@ViewBag.ErrorMessage</div>
+            </div>
+        </div>
+    }
+
+    <div class="bg-light p-3 rounded-3 mb-3 border" style="font-size: 0.82rem;">
+        @if (ViewBag.ErrorPath != null)
+        {
+            <div class="mb-1">
+                <strong>Halaman / Path:</strong> <code>@ViewBag.ErrorPath</code>
+            </div>
+        }
+        @if (ViewBag.ExceptionType != null)
+        {
+            <div class="mb-1">
+                <strong>Tipe Exception:</strong> <span class="badge bg-secondary">@ViewBag.ExceptionType</span>
+            </div>
+        }
+        @if (Model != null && Model.ShowRequestId)
+        {
+            <div>
+                <strong>Request ID:</strong> <code class="user-select-all">@Model.RequestId</code>
+            </div>
+        }
+    </div>
+
+    @if (ViewBag.StackTrace != null)
+    {
+        <div class="accordion mb-4" id="accordionStackTrace">
+            <div class="accordion-item border">
+                <h2 class="accordion-header" id="headingStack">
+                    <button class="accordion-button collapsed py-2 px-3 small text-muted" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStack" aria-expanded="false" aria-controls="collapseStack">
+                        <i class="fa-solid fa-code me-2"></i> Detail Teknis / Stack Trace (Untuk Pengembang)
+                    </button>
+                </h2>
+                <div id="collapseStack" class="accordion-collapse collapse" aria-labelledby="headingStack" data-bs-parent="#accordionStackTrace">
+                    <div class="accordion-body bg-dark text-light p-3" style="font-size: 0.75rem; max-height: 250px; overflow-y: auto;">
+                        <pre class="m-0 text-light" style="white-space: pre-wrap; word-break: break-word;">@ViewBag.StackTrace</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="d-flex flex-wrap gap-2 justify-content-end pt-2 border-top">
+        <a href="javascript:history.back()" class="btn-pro btn-pro-outline text-decoration-none">
+            <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Halaman Sebelumnya
+        </a>
+        <a asp-controller="Kasir" asp-action="Index" class="btn-pro btn-pro-primary text-decoration-none">
+            <i class="fa-solid fa-calculator me-1"></i> Ke POS Kasir
+        </a>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn-pro btn-pro-outline text-decoration-none">
+            <i class="fa-solid fa-house me-1"></i> Ke Dashboard
+        </a>
+    </div>
+</div>
+

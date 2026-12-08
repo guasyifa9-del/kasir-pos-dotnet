@@ -1,0 +1,359 @@
+@model IEnumerable<KasirApp.Data.Entities.Jurnal>
+@{
+    ViewData["Title"] = "Keuangan";
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card-custom p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-semibold m-0" style="font-size: 0.9rem;"><i class="fa-solid fa-book-bookmark me-2" style="color: var(--color-primary);"></i> Chart of Accounts</h6>
+                <button type="button" class="btn-pro btn-pro-outline" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;" data-bs-toggle="modal" data-bs-target="#addAccountCategoryModal">
+                    <i class="fa-solid fa-plus"></i> Kategori
+                </button>
+            </div>
+            <div class="overflow-auto" style="max-height: 400px;">
+                @foreach (var acc in (IEnumerable<KasirApp.Data.Entities.AkunPerkiraan>)ViewBag.Accounts)
+                {
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="border-color: var(--border-light) !important;">
+                        <div>
+                            <span class="badge-soft-neutral me-1">@acc.KodeAkun</span>
+                            <span class="fw-semibold" style="font-size: 0.82rem;">@acc.NamaAkun</span>
+                            <small class="d-block" style="color: var(--text-muted); font-size: 0.7rem;">Tipe: @acc.TipeAkun</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-semibold" style="color: var(--color-primary); font-size: 0.82rem;">@FormatUtil.ToRupiah(acc.Saldo)</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link text-muted p-0 border-0" style="font-size: 0.75rem;" type="button" data-bs-toggle="dropdown">
+                                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <button type="button" class="dropdown-item" style="font-size: 0.75rem;" onclick='openEditCategoryModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(acc)))'>
+                                            <i class="fa-solid fa-pen me-1"></i> Edit Kategori
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button" class="dropdown-item text-danger" style="font-size: 0.75rem;" onclick='confirmDeleteCategory(@acc.AkunID, "@acc.KodeAkun", "@acc.NamaAkun.Replace("\"", "\\\"")")'>
+                                            <i class="fa-solid fa-trash me-1"></i> Hapus Kategori
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card-custom p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div>
+                    <h6 class="fw-semibold m-0" style="font-size: 0.9rem;"><i class="fa-solid fa-list-check me-2" style="color: var(--color-primary);"></i> Jurnal Umum</h6>
+                    <small class="text-muted" style="font-size: 0.75rem;">Catatan transaksi keuangan & pengeluaran</small>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn-pro btn-pro-danger" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
+                        <i class="fa-solid fa-plus"></i> Pengeluaran
+                    </button>
+                    <a asp-action="LabaRugi" class="btn-pro btn-pro-success">
+                        <i class="fa-solid fa-file-invoice-dollar"></i> Laba Rugi
+                    </a>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-pro align-middle">
+                    <thead>
+                        <tr>
+                            <th>Waktu</th>
+                            <th>No Ref</th>
+                            <th>Akun & Keterangan</th>
+                            <th class="text-end">Debit</th>
+                            <th class="text-end">Kredit</th>
+                            <th class="text-center" style="width: 90px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var j in Model)
+                        {
+                            <tr>
+                                <td class="small">@FormatUtil.ToDisplayDate(j.TanggalJurnal)</td>
+                                <td class="fw-semibold small" style="color: var(--color-primary);">@j.ReferensiTransaksi</td>
+                                <td>
+                                    <div class="fw-semibold" style="font-size: 0.82rem;">@(j.Akun?.NamaAkun)</div>
+                                    <small style="color: var(--text-muted); font-size: 0.7rem;">@j.Deskripsi</small>
+                                </td>
+                                <td class="text-end fw-semibold" style="color: #DC2626;">@(j.Debit > 0 ? FormatUtil.ToRupiah(j.Debit) : "-")</td>
+                                <td class="text-end fw-semibold" style="color: #16A34A;">@(j.Kredit > 0 ? FormatUtil.ToRupiah(j.Kredit) : "-")</td>
+                                <td class="text-center">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <button type="button" class="btn-pro btn-pro-outline" style="width: 30px; height: 30px; padding: 0; justify-content: center; font-size: 0.72rem; border-radius: 50%;" onclick='openEditExpenseModal(@j.JurnalID, @j.AkunID, @j.Debit, "@j.Deskripsi?.Replace("\"", "\\\"")")' title="Edit">
+                                            <i class="fa-solid fa-pen"></i>
+                                        </button>
+                                        <button type="button" class="btn-pro btn-pro-danger" style="width: 30px; height: 30px; padding: 0; justify-content: center; font-size: 0.72rem; border-radius: 50%;" onclick='confirmDeleteExpense(@j.JurnalID, "@j.Deskripsi?.Replace("\"", "\\\"")")' title="Hapus">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Expense Modal -->
+<div class="modal fade" id="addExpenseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Akuntansi" asp-action="CreateExpense" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-money-bill-transfer me-2" style="color: #DC2626;"></i> Catat Pengeluaran</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Nama Pengeluaran</label>
+                        <input type="text" name="deskripsi" class="form-control" list="expenseSuggestions" required placeholder="Contoh: Bayar Listrik / Gaji Kasir" />
+                        <datalist id="expenseSuggestions">
+                            <option value="Bayar Listrik & Air Toko"></option>
+                            <option value="Gaji Kasir & Staff Toko"></option>
+                            <option value="Pembelian Kantong Plastik & Packing"></option>
+                            <option value="Uang Keamanan & Kebersihan"></option>
+                            <option value="Transportasi & Bensin Operasional"></option>
+                            <option value="Konsumsi & Air Mineral Staff"></option>
+                            <option value="Maintenance & Perbaikan Toko"></option>
+                            <option value="Sewa Tempat / Ruko Toko"></option>
+                        </datalist>
+                        <small class="text-muted" style="font-size: 0.72rem;">Ketik manual atau pilih dari saran.</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Nominal (Rp)</label>
+                        <input type="number" name="nominal" class="form-control form-control-lg fw-semibold" style="color: #DC2626;" required placeholder="0" min="500" step="500" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Kategori Akun</label>
+                        <select name="akunId" class="form-select">
+                            @foreach (var acc in ((IEnumerable<KasirApp.Data.Entities.AkunPerkiraan>)ViewBag.Accounts).Where(a => a.TipeAkun == "Expense" || a.KodeAkun == "6000"))
+                            {
+                                <option value="@acc.AkunID" selected="@(acc.KodeAkun == "6000")">@acc.KodeAkun - @acc.NamaAkun</option>
+                            }
+                        </select>
+                        <small class="text-muted" style="font-size: 0.72rem;">Default: Biaya Operasional (6000).</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-danger"><i class="fa-solid fa-check"></i> Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Expense Modal -->
+<div class="modal fade" id="editExpenseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Akuntansi" asp-action="UpdateExpense" method="post">
+                <input type="hidden" name="jurnalId" id="editJurnalID" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-pen-to-square me-2"></i> Edit Pengeluaran</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Nama Pengeluaran</label>
+                        <input type="text" name="deskripsi" id="editExpenseDeskripsi" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nominal (Rp)</label>
+                        <input type="number" name="nominal" id="editExpenseNominal" class="form-control fw-semibold" style="color: #DC2626;" required min="500" step="500" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Kategori Akun</label>
+                        <select name="akunId" id="editExpenseAkunId" class="form-select">
+                            @foreach (var acc in ((IEnumerable<KasirApp.Data.Entities.AkunPerkiraan>)ViewBag.Accounts).Where(a => a.TipeAkun == "Expense" || a.KodeAkun == "6000"))
+                            {
+                                <option value="@acc.AkunID">@acc.KodeAkun - @acc.NamaAkun</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Expense Modal -->
+<div class="modal fade" id="deleteExpenseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <form asp-controller="Akuntansi" asp-action="DeleteExpense" method="post">
+                <input type="hidden" name="id" id="deleteExpenseID" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2" style="color: #DC2626;"></i> Hapus Pengeluaran</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <p class="mb-1 text-muted small">Yakin menghapus pengeluaran:</p>
+                    <h6 class="fw-semibold mb-0" style="color: #DC2626;" id="deleteExpenseDeskripsiText"></h6>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-danger">Hapus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Account Category Modal -->
+<div class="modal fade" id="addAccountCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Akuntansi" asp-action="CreateCategory" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-folder-plus me-2" style="color: var(--color-primary);"></i> Tambah Kategori Akun</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Kode Akun</label>
+                        <input type="text" name="KodeAkun" class="form-control" required placeholder="Contoh: 6100" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nama Kategori / Akun</label>
+                        <input type="text" name="NamaAkun" class="form-control" required placeholder="Contoh: Biaya Wifi & Internet" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipe Akun</label>
+                        <select name="TipeAkun" class="form-select">
+                            <option value="Expense" selected>Expense (Pengeluaran)</option>
+                            <option value="Asset">Asset (Aset Toko)</option>
+                            <option value="Liability">Liability (Kewajiban)</option>
+                            <option value="Equity">Equity (Modal)</option>
+                            <option value="Revenue">Revenue (Pendapatan)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan Kategori</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Account Category Modal -->
+<div class="modal fade" id="editAccountCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Akuntansi" asp-action="UpdateCategory" method="post">
+                <input type="hidden" name="AkunID" id="editCategoryAkunID" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-pen-to-square me-2"></i> Edit Kategori Akun</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Kode Akun</label>
+                        <input type="text" name="KodeAkun" id="editCategoryKodeAkun" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nama Kategori / Akun</label>
+                        <input type="text" name="NamaAkun" id="editCategoryNamaAkun" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipe Akun</label>
+                        <select name="TipeAkun" id="editCategoryTipeAkun" class="form-select">
+                            <option value="Expense">Expense (Pengeluaran)</option>
+                            <option value="Asset">Asset (Aset Toko)</option>
+                            <option value="Liability">Liability (Kewajiban)</option>
+                            <option value="Equity">Equity (Modal)</option>
+                            <option value="Revenue">Revenue (Pendapatan)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Account Category Modal -->
+<div class="modal fade" id="deleteAccountCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <form asp-controller="Akuntansi" asp-action="DeleteCategory" method="post">
+                <input type="hidden" name="id" id="deleteCategoryAkunID" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2" style="color: #DC2626;"></i> Hapus Kategori Akun</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <p class="mb-1 text-muted small">Yakin menghapus kategori akun:</p>
+                    <h6 class="fw-semibold mb-0" style="color: #DC2626;" id="deleteCategoryText"></h6>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-danger">Hapus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openEditExpenseModal(id, akunId, nominal, deskripsi) {
+            document.getElementById('editJurnalID').value = id;
+            document.getElementById('editExpenseAkunId').value = akunId;
+            document.getElementById('editExpenseNominal').value = nominal;
+            document.getElementById('editExpenseDeskripsi').value = deskripsi || '';
+
+            var modal = new bootstrap.Modal(document.getElementById('editExpenseModal'));
+            modal.show();
+        }
+
+        function confirmDeleteExpense(id, deskripsi) {
+            document.getElementById('deleteExpenseID').value = id;
+            document.getElementById('deleteExpenseDeskripsiText').innerText = deskripsi;
+
+            var modal = new bootstrap.Modal(document.getElementById('deleteExpenseModal'));
+            modal.show();
+        }
+
+        function openEditCategoryModal(acc) {
+            document.getElementById('editCategoryAkunID').value = acc.AkunID;
+            document.getElementById('editCategoryKodeAkun').value = acc.KodeAkun || '';
+            document.getElementById('editCategoryNamaAkun').value = acc.NamaAkun || '';
+            document.getElementById('editCategoryTipeAkun').value = acc.TipeAkun || 'Expense';
+
+            var modal = new bootstrap.Modal(document.getElementById('editAccountCategoryModal'));
+            modal.show();
+        }
+
+        function confirmDeleteCategory(id, kode, nama) {
+            document.getElementById('deleteCategoryAkunID').value = id;
+            document.getElementById('deleteCategoryText').innerText = kode + " - " + nama;
+
+            var modal = new bootstrap.Modal(document.getElementById('deleteAccountCategoryModal'));
+            modal.show();
+        }
+    </script>
+}

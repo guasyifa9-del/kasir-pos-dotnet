@@ -1,0 +1,367 @@
+@model KasirApp.Data.Entities.CicilanPembayaran
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var cust = ViewBag.Customer as KasirApp.Data.Entities.Customer;
+    var sale = ViewBag.Sale as KasirApp.Data.Entities.Sale;
+    var hp = Model.HutangPiutang;
+    string custName = cust?.CustomerName ?? "-";
+    string custPhone = cust?.Phone ?? "-";
+    string noNota = sale?.NoNota ?? (hp != null && hp.ReferensiID > 0 ? $"NOT-{hp.ReferensiID}" : "-");
+
+    var storeName = Configuration["StoreProfile:StoreName"] ?? "Gaya Cell";
+    if (storeName.ToLower() == "gaya cell") storeName = "Gaya Cell";
+    var storeAddress = Configuration["StoreProfile:Address"] ?? "Jl. Contoh No. 123, Kota Demo";
+    var storePhone = Configuration["StoreProfile:Phone"] ?? "0812-0000-0000";
+}
+
+<style>
+    .kwitansi-cicilan-container {
+        width: 100%;
+        max-width: 650px;
+        margin: 0 auto;
+        padding: 28px;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        border: 1px solid #e2e8f0;
+        border-radius: 4px;
+        box-shadow: 0 6px 25px rgba(0,0,0,0.45);
+    }
+    .kwitansi-header {
+        text-align: center;
+        border-bottom: 2px dashed #cbd5e1;
+        padding-bottom: 16px;
+        margin-bottom: 20px;
+    }
+    .kwitansi-header h3 {
+        margin: 0;
+        font-weight: 800;
+        font-size: 1.35rem;
+        color: #4f46e5;
+        letter-spacing: -0.5px;
+    }
+    .kwitansi-header p {
+        margin: 4px 0 0;
+        font-size: 0.82rem;
+        color: #64748b;
+    }
+    .kwitansi-badge {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 4px 12px;
+        background: #eef2ff;
+        color: #4f46e5;
+        font-size: 0.78rem;
+        font-weight: 700;
+        border-radius: 20px;
+        letter-spacing: 0.5px;
+    }
+    .kwitansi-grid {
+        display: grid;
+        grid-template-columns: 140px 1fr;
+        row-gap: 8px;
+        column-gap: 12px;
+        font-size: 0.88rem;
+        margin-bottom: 20px;
+    }
+    .kwitansi-label {
+        font-weight: 600;
+        color: #64748b;
+    }
+    .kwitansi-val {
+        font-weight: 600;
+        color: #0f172a;
+        word-break: break-word;
+    }
+    .kwitansi-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 20px;
+    }
+    .kwitansi-amount-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 0;
+        font-size: 0.9rem;
+    }
+    .kwitansi-amount-row.total-bayar {
+        border-top: 1px dashed #cbd5e1;
+        border-bottom: 1px dashed #cbd5e1;
+        margin: 8px 0;
+        padding: 10px 0;
+        font-size: 1.1rem;
+        font-weight: 800;
+        color: #16a34a;
+    }
+    .kwitansi-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-top: 24px;
+        padding-top: 16px;
+        border-top: 1px solid #e2e8f0;
+        font-size: 0.8rem;
+        color: #64748b;
+    }
+    .signature-space {
+        text-align: center;
+        width: 140px;
+    }
+    .signature-line {
+        margin-top: 45px;
+        border-top: 1px solid #94a3b8;
+    }
+
+    .thermal-dashed, .receipt-divider {
+        border-top: 1px dashed #000000;
+        margin: 6px 0;
+        width: 100%;
+    }
+    @@media screen {
+        .receipt-container {
+            width: 420px !important;
+            max-width: 420px !important;
+            margin: 0 auto !important;
+            padding: 24px 22px !important;
+            background: #fff !important;
+            color: #000 !important;
+            font-family: 'Courier New', Courier, monospace !important;
+            font-size: 15.5px !important;
+            line-height: 1.4 !important;
+            border-radius: 6px !important;
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.45) !important;
+            box-sizing: border-box !important;
+        }
+        .receipt-container.paper-58mm,
+        .receipt-container.paper-80mm {
+            width: 420px !important;
+            max-width: 420px !important;
+            font-size: 15.5px !important;
+        }
+        .receipt-container div:not(.thermal-header-container):not(.thermal-store-address),
+        .receipt-container span,
+        .receipt-container p:not(.thermal-store-address),
+        .receipt-container td,
+        .receipt-container th {
+            font-size: 15px !important;
+        }
+        .receipt-container .thermal-store-name {
+            font-size: 14px !important;
+            line-height: 1.1 !important;
+        }
+        .receipt-container .thermal-store-address {
+            font-size: 11.5px !important;
+            line-height: 1.15 !important;
+        }
+        .receipt-container small,
+        .receipt-container .small {
+            font-size: 13.5px !important;
+        }
+    }
+    @@media print {
+        @@page {
+            size: auto;
+            margin: 0mm;
+        }
+        .receipt-container {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 auto !important;
+            padding: 1mm 2mm !important;
+            box-sizing: border-box !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            color: #000 !important;
+        }
+        .paper-58mm {
+            width: 100% !important;
+            max-width: 100% !important;
+            font-size: 11px !important;
+        }
+        .paper-80mm {
+            width: 100% !important;
+            max-width: 100% !important;
+            font-size: 12.5px !important;
+        }
+        .receipt-container .fw-bold,
+        .receipt-container strong {
+            font-weight: 800 !important;
+            color: #000 !important;
+        }
+    }
+    .thermal-header-container {
+        text-align: center !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        width: 100% !important;
+    }
+    .thermal-logo, 
+    .thermal-store-name,
+    .thermal-store-address {
+        text-align: center !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        display: block !important;
+        width: 100% !important;
+    }
+</style>
+
+<!-- 1. Standard A4 / Kwitansi Besari Layout -->
+<div class="kwitansi-cicilan-container print-mode-a4" id="printableKwitansiCicilan">
+    <div class="kwitansi-header">
+        <h3 style="text-transform: uppercase;">@storeName</h3>
+        <p>@storeAddress - HP/WA: @storePhone</p>
+        <div class="kwitansi-badge">KWITANSI PEMBAYARAN CICILAN</div>
+    </div>
+
+    <div class="kwitansi-grid">
+        <div class="kwitansi-label">No. Bukti</div>
+        <div class="kwitansi-val">#CIC-@Model.CicilanID.ToString("D5")</div>
+
+        <div class="kwitansi-label">Tanggal</div>
+        <div class="kwitansi-val">@Model.TanggalBayar.ToString("dd MMMM yyyy HH:mm")</div>
+
+        <div class="kwitansi-label">Nama Pelanggan</div>
+        <div class="kwitansi-val text-primary" style="font-size: 0.95rem;">@custName</div>
+
+        <div class="kwitansi-label">Nomor HP</div>
+        <div class="kwitansi-val">@custPhone</div>
+
+        <div class="kwitansi-label">No. Nota Transaksi</div>
+        <div class="kwitansi-val">@noNota</div>
+
+        <div class="kwitansi-label">Metode Pembayaran</div>
+        <div class="kwitansi-val"><span class="badge bg-secondary">@Model.MetodePembayaran</span></div>
+    </div>
+
+    <div class="kwitansi-box">
+        <div class="kwitansi-amount-row">
+            <span class="kwitansi-label">Total Utang/Piutang Awal:</span>
+            <span class="kwitansi-val">Rp @((hp?.Jumlah ?? 0).ToString("N0"))</span>
+        </div>
+        <div class="kwitansi-amount-row">
+            <span class="kwitansi-label">Total Terbayar Sebelumnya:</span>
+            <span class="kwitansi-val">Rp @(((hp?.Terbayar ?? 0) - Model.JumlahDibayar).ToString("N0"))</span>
+        </div>
+
+        <div class="kwitansi-amount-row total-bayar">
+            <span>DIBAYAR SAAT INI:</span>
+            <span>Rp @Model.JumlahDibayar.ToString("N0")</span>
+        </div>
+
+        <div class="kwitansi-amount-row">
+            <span class="kwitansi-label">SISA UTANG SEKARANG:</span>
+            <span class="kwitansi-val text-danger" style="font-size: 1rem; font-weight: 700;">
+                Rp @Model.SisaSetelahBayar.ToString("N0")
+            </span>
+        </div>
+        <div class="kwitansi-amount-row">
+            <span class="kwitansi-label">Status Piutang:</span>
+            <span>
+                @if (Model.SisaSetelahBayar <= 0)
+                {
+                    <span class="badge bg-success" style="font-size: 14px; padding: 6px 12px;"><i class="fa-solid fa-check-circle me-1"></i> LUNAS</span>
+                }
+                else
+                {
+                    <span class="badge bg-warning text-dark" style="font-size: 14px; padding: 6px 12px;"><i class="fa-solid fa-clock me-1"></i> SEBAGIAN (MASIH ADA SISA)</span>
+                }
+            </span>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Catatan))
+        {
+            <div class="mt-2 pt-2 border-top text-muted style-italic" style="font-size: 0.8rem;">
+                <i class="fa-regular fa-comment-dots me-1"></i> Catatan: @Model.Catatan
+            </div>
+        }
+    </div>
+
+    <div class="kwitansi-footer">
+        <div>
+            <div>Dicetak secara otomatis oleh sistem KasirApp</div>
+            <div class="text-muted" style="font-size: 0.72rem;">Terima kasih atas kepercayaan Anda.</div>
+        </div>
+        <div class="signature-space">
+            <div>Kasir / Petugas</div>
+            <div class="signature-line"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Compact Thermal Receipt Layout (58mm & 80mm) -->
+<div class="receipt-container receipt-box print-mode-thermal text-start d-none" id="printableKwitansiThermal" style="font-family: 'Courier New', Courier, monospace; color: #000;">
+    <div class="thermal-header-container text-center mb-1" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;">
+        <img src="/images/logo.png" alt="Gaya Cell Logo" class="thermal-logo" style="max-height: 45px; width: auto; object-fit: contain; margin-bottom: 2px;" />
+        <h5 class="thermal-store-name fw-bold m-0 text-uppercase" style="font-size: 15px; line-height: 1.1;">@storeName</h5>
+        <div class="thermal-store-address" style="font-size: 9.5px; font-weight: 700; line-height: 1.1; margin-top: 2px; margin-bottom: 2px;">KWITANSI CICILAN / PIUTANG</div>
+        <div class="thermal-store-address text-muted" style="font-size: 9px; line-height: 1.1; margin-bottom: 1px;">@storeAddress</div>
+        <div class="thermal-store-address text-muted" style="font-size: 9px; line-height: 1.1;">Telp / WA: @storePhone</div>
+        <div class="receipt-divider thermal-dashed" style="margin-top: 4px;"></div>
+    </div>
+
+    <div style="font-size: 10.5px;">
+        <div class="d-flex justify-content-between">
+            <span>No Bukti:</span>
+            <span class="fw-bold">#CIC-@Model.CicilanID.ToString("D5")</span>
+        </div>
+        <div class="d-flex justify-content-between">
+            <span>Tanggal:</span>
+            <span>@Model.TanggalBayar.ToString("dd/MM/yy HH:mm")</span>
+        </div>
+        <div class="d-flex justify-content-between">
+            <span>Pelanggan:</span>
+            <span class="fw-bold">@custName</span>
+        </div>
+        <div class="d-flex justify-content-between">
+            <span>No Nota:</span>
+            <span>@noNota</span>
+        </div>
+        <div class="d-flex justify-content-between">
+            <span>Metode:</span>
+            <span>@Model.MetodePembayaran</span>
+        </div>
+    </div>
+
+    <div class="receipt-divider thermal-dashed"></div>
+
+    <div style="font-size: 10.5px;">
+        <div class="d-flex justify-content-between">
+            <span>Utang Awal:</span>
+            <span>Rp @((hp?.Jumlah ?? 0).ToString("N0"))</span>
+        </div>
+        <div class="d-flex justify-content-between">
+            <span>Terbayar Lalu:</span>
+            <span>Rp @(((hp?.Terbayar ?? 0) - Model.JumlahDibayar).ToString("N0"))</span>
+        </div>
+        <div class="d-flex justify-content-between fw-bold my-1" style="font-size: 11.5px;">
+            <span>DIBAYAR SEKARANG:</span>
+            <span>Rp @Model.JumlahDibayar.ToString("N0")</span>
+        </div>
+        <div class="d-flex justify-content-between fw-bold text-danger">
+            <span>SISA UTANG:</span>
+            <span>Rp @Model.SisaSetelahBayar.ToString("N0")</span>
+        </div>
+        <div class="d-flex justify-content-between">
+            <span>Status Piutang:</span>
+            <span class="fw-bold">@(Model.SisaSetelahBayar <= 0 ? "LUNAS" : "SEBAGIAN")</span>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Catatan))
+    {
+        <div class="receipt-divider thermal-dashed"></div>
+        <div style="font-size: 9.5px;" class="text-muted">
+            Catatan: @Model.Catatan
+        </div>
+    }
+
+    <div class="receipt-divider thermal-dashed"></div>
+
+    <div class="text-center mt-2" style="font-size: 9px; color: #333;">
+        *** BUKTI PEMBAYARAN SAH ***<br />
+        Terima Kasih atas Kepercayaan Anda
+    </div>
+</div>

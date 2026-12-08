@@ -1,0 +1,779 @@
+@model IEnumerable<KasirApp.Data.Entities.Perakitan>
+@{
+    ViewData["Title"] = "Jasa / Service";
+}
+
+<style>
+    .customer-name-editable {
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: var(--radius-sm);
+        transition: background 0.15s ease;
+    }
+    .customer-name-editable:hover {
+        background: var(--color-primary-light);
+        color: var(--color-primary);
+    }
+</style>
+
+<div class="card-custom p-4">
+    <!-- Header Title & Controls -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h5 class="fw-bold m-0" style="font-size: 1.1rem;"><i class="fa-solid fa-screwdriver-wrench me-2" style="color: var(--color-primary);"></i> Antrian & Riwayat Jasa / Service</h5>
+            <small class="text-muted" style="font-size: 0.78rem;">Daftar pengerjaan servis, ganti sparepart & pemasangan aksesoris dari kasir</small>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            @if (User.IsInRole("Admin"))
+            {
+                <button type="button" id="btnDeleteBatch" class="btn-pro btn-pro-danger d-none" onclick="deleteBatchPerakitan()">
+                    <i class="fa-solid fa-trash"></i> Hapus Terpilih (<span id="selectedCount">0</span>)
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- Search Bar & Filter -->
+    <div class="row g-2 mb-3">
+        <div class="col-md-6 col-lg-5">
+            <div class="input-group">
+                <span class="input-group-text bg-white border-end-0" style="border-radius: var(--radius-md) 0 0 var(--radius-md);"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                <input type="text" id="serviceSearchInput" class="form-control border-start-0" placeholder="Cari Nama Pelanggan, No Nota, atau Nama Jasa..." onkeyup="filterServiceTable()" style="border-radius: 0 var(--radius-md) var(--radius-md) 0;" />
+            </div>
+        </div>
+        <div class="col-md-3 col-lg-3">
+            <select id="statusFilterSelect" class="form-select" onchange="filterServiceTable()">
+                <option value="Semua">Semua Status</option>
+                <option value="Diproses">⏳ Diproses (Dalam Antrian)</option>
+                <option value="Selesai">✅ Selesai</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Work Order Queue Table -->
+    <div class="table-responsive">
+        <table class="table table-pro align-middle">
+            <thead>
+                <tr>
+                    <th style="width: 38px;" class="text-center">
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <input type="checkbox" id="selectAllPerakitan" class="form-check-input" onclick="toggleSelectAllPerakitan(this)" title="Pilih Semua" />
+                        }
+                    </th>
+                    <th>No Nota / Service</th>
+                    <th>Waktu Masuk</th>
+                    <th>Nama Jasa / Service</th>
+                    <th>Pelanggan</th>
+                    <th class="text-center">Status</th>
+                    <th>Selesai Pukul</th>
+                    <th class="text-center" style="width: 210px;">Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="perakitanTableBody">
+                @if (!Model.Any())
+                {
+                    <tr id="noDataRow">
+                        <td colspan="8" class="text-center text-muted py-4">Belum ada antrian atau riwayat pengerjaan Jasa/Service.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var r in Model)
+                    {
+                        bool isDiproses = string.Equals(r.Status, "Diproses", StringComparison.OrdinalIgnoreCase);
+                        bool isDibatalkan = string.Equals(r.Status, "Dibatalkan", StringComparison.OrdinalIgnoreCase);
+                        string displayCust = string.IsNullOrWhiteSpace(r.NamaPelanggan) ? "-" : r.NamaPelanggan;
+
+                        <tr id="row-service-@r.RakitanID" data-search="@r.NoRakitan.ToLower() @(r.ItemHasil?.ItemName ?? "").ToLower() @displayCust.ToLower()" data-status="@r.Status">
+                            <td class="text-center">
+                                @if (User.IsInRole("Admin"))
+                                {
+                                    <input type="checkbox" class="form-check-input perakitan-checkbox" value="@r.RakitanID" onclick="updateBatchDeleteButtonState()" />
+                                }
+                            </td>
+                            <td class="fw-semibold" style="color: var(--color-primary);">@r.NoRakitan</td>
+                            <td class="small" style="white-space: nowrap;">@FormatUtil.ToDisplayDate(r.TanggalRakitan)</td>
+                            <td class="fw-semibold">
+                                @(r.ItemHasil?.ItemName ?? "Jasa / Service")
+                            </td>
+                            <td>
+                                <span class="customer-name-editable d-inline-flex align-items-center gap-1" onclick="editCustomerNameInline(@r.RakitanID, '@r.NamaPelanggan?.Replace("'", "\\'")')" title="Klik untuk ubah nama pelanggan">
+                                    <span id="cust-name-text-@r.RakitanID">@displayCust</span>
+                                    <i class="fa-solid fa-pen text-muted ms-1" style="font-size: 0.65rem;"></i>
+                                </span>
+                                @if (!string.IsNullOrWhiteSpace(r.NoHP))
+                                {
+                                    <div class="small text-muted" style="font-size: 0.75rem;">
+                                        <i class="fa-solid fa-phone me-1"></i>@r.NoHP
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(r.EstimasiSelesai))
+                                {
+                                    <div class="small text-primary" style="font-size: 0.75rem;">
+                                        <i class="fa-regular fa-clock me-1"></i>Est: @r.EstimasiSelesai
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="badge @(isDiproses ? "badge-soft-warning" : "badge-soft-success")" id="status-badge-@r.RakitanID">
+                                    @(isDiproses ? "Diproses" : "Selesai")
+                                </span>
+                            </td>
+                            <td class="small" id="selesai-pukul-@r.RakitanID" style="white-space: nowrap;">
+                                @(r.TanggalSelesai.HasValue ? r.TanggalSelesai.Value.ToString("dd/MM/yyyy HH:mm") : "-")
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-1">
+                                    @if (isDiproses)
+                                    {
+                                        <button type="button" class="btn-pro btn-pro-success" style="font-size: 0.72rem; padding: 0.25rem 0.55rem;" id="btn-mark-done-@r.RakitanID" onclick="markServiceDone(@r.RakitanID)" title="Tandai Pekerjaan Selesai">
+                                            <i class="fa-solid fa-check me-1"></i> Selesai
+                                        </button>
+                                    }
+                                    <button type="button" class="btn-pro btn-pro-outline" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;" onclick="openPerakitanKwitansiModal(@r.RakitanID, '@r.NoRakitan')" title="Cetak Kwitansi / Struk">
+                                        <i class="fa-solid fa-receipt me-1"></i> Kwitansi
+                                    </button>
+                                    @if (User.IsInRole("Admin"))
+                                    {
+                                        <button type="button" class="btn-pro btn-pro-danger" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;" onclick='confirmDeleteAssembly(@r.RakitanID, "@r.NoRakitan")' title="Hapus">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Delete Assembly Modal -->
+<div class="modal fade" id="deleteAssemblyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <form asp-controller="Perakitan" asp-action="Delete" method="post">
+                <input type="hidden" name="id" id="deleteAssemblyID" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2" style="color: #DC2626;"></i> Hapus Antrian</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <p class="mb-1 text-muted small">Yakin menghapus pengerjaan jasa:</p>
+                    <h6 class="fw-semibold mb-2" style="color: #DC2626;" id="deleteNoRakitanText"></h6>
+                    <p class="text-muted mb-0" style="font-size: 0.78rem;">
+                        Nama pelanggan, no HP, dan riwayat jam selesai untuk antrian ini akan <strong>hilang permanen</strong>
+                        dan tidak bisa dikembalikan. Transaksi penjualannya sendiri tidak ikut terhapus.
+                    </p>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-danger">Hapus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Kwitansi Perakitan Modal -->
+<div class="modal fade" id="kwitansiPerakitanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-content">
+            <div class="modal-header" style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0;">
+                <h5 class="modal-title fw-semibold text-dark"><i class="fa-solid fa-print me-2" style="color: #4F46E5;"></i> Cetak Struk / Kwitansi Jasa</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 text-center" id="kwitansiPerakitanModalContent">
+                <div class="spinner-border text-primary my-4" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+            <div id="printAlertPerakitan" class="px-3 pb-2" style="display: none;"></div>
+            <div class="modal-footer print-action-wrapper d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 12px 16px;">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal" style="flex: 0 0 auto; width: auto; padding-left: 12px !important; padding-right: 12px !important;">
+                    <i class="fa-solid fa-xmark me-1"></i> Tutup
+                </button>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="btn btn-success btn-sm fw-semibold" style="height: 32px; display: flex; align-items: center;" onclick="downloadPerakitanPdf()">
+                        <i class="fa-solid fa-file-pdf me-1"></i> PDF A4
+                    </button>
+                    <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle fw-semibold" data-bs-toggle="dropdown" aria-expanded="false" id="btnCetakPerakitanBrowserDropdown" style="font-size: 0.8rem; padding: 6px 12px; height: 32px; display: flex; align-items: center;">
+                            <i class="fa-solid fa-window-restore me-1"></i> Cetak via Browser
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="font-size: 0.85rem;">
+                            <li><h6 class="dropdown-header">Pilih Ukuran Browser</h6></li>
+                            <li>
+                                <a class="dropdown-item fw-semibold" href="javascript:void(0)" onclick="printPerakitanThermal('58mm')">
+                                    <i class="fa-solid fa-receipt me-2 text-primary"></i> Thermal 58mm (Kecil)
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item fw-semibold" href="javascript:void(0)" onclick="printPerakitanThermal('80mm')">
+                                    <i class="fa-solid fa-receipt me-2 text-info"></i> Thermal 80mm (Sedang)
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item fw-semibold" href="javascript:void(0)" onclick="printPerakitanA4()">
+                                    <i class="fa-solid fa-file-invoice me-2 text-secondary"></i> Nota A4 (Kwitansi Besar)
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm fw-bold px-3" style="font-size: 0.82rem; padding: 6px 14px; height: 32px; display: flex; align-items: center;" onclick="cetakLangsungPerakitan()" id="btnCetakDirectPerakitan">
+                        <i class="fa-solid fa-print me-1"></i> Cetak (Enter)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            let savedPaper = localStorage.getItem('thermal_paper_size') || '58mm';
+            let sel = document.getElementById('perakitanThermalPaperSizeSelect');
+            if (sel) sel.value = savedPaper;
+        });
+
+        function filterServiceTable() {
+            let query = (document.getElementById('serviceSearchInput').value || '').toLowerCase().trim();
+            let statusFilter = document.getElementById('statusFilterSelect').value;
+            let rows = document.querySelectorAll('#perakitanTableBody tr[id^="row-service-"]');
+
+            rows.forEach(row => {
+                let searchData = (row.getAttribute('data-search') || '').toLowerCase();
+                let statusData = row.getAttribute('data-status') || '';
+
+                let matchesQuery = !query || searchData.includes(query);
+                let matchesStatus = (statusFilter === 'Semua') || (statusData.toLowerCase() === statusFilter.toLowerCase());
+
+                if (matchesQuery && matchesStatus) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        function markServiceDone(id) {
+            if (!confirm('Tandai pengerjaan jasa ini sebagai SELESAI? Jam selesai saat ini akan dicatat.')) return;
+
+            fetch('/Perakitan/MarkComplete', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: `id=${id}`
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    let badge = document.getElementById(`status-badge-${id}`);
+                    if (badge) {
+                        badge.className = 'badge badge-soft-success';
+                        badge.innerText = 'Selesai';
+                    }
+                    let timeCol = document.getElementById(`selesai-pukul-${id}`);
+                    if (timeCol) {
+                        timeCol.innerText = data.tanggalSelesai || '-';
+                    }
+                    let btn = document.getElementById(`btn-mark-done-${id}`);
+                    if (btn) {
+                        btn.remove();
+                    }
+                    let row = document.getElementById(`row-service-${id}`);
+                    if (row) {
+                        row.setAttribute('data-status', 'Selesai');
+                    }
+                } else {
+                    alert('Gagal memperbarui status: ' + (data.message || 'Error'));
+                }
+            })
+            .catch(err => {
+                alert('Terjadi kesalahan jaringan/server.');
+            });
+        }
+
+        function editCustomerNameInline(id, currentName) {
+            let newName = prompt('Masukkan Nama Pelanggan untuk antrian ini:', currentName || '');
+            if (newName === null) return; // Cancelled
+
+            fetch('/Perakitan/UpdateCustomerName/' + id, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(newName)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    let nameDisplay = document.getElementById(`cust-name-text-${id}`);
+                    if (nameDisplay) {
+                        nameDisplay.innerText = data.namaPelanggan || '-';
+                    }
+                    let row = document.getElementById(`row-service-${id}`);
+                    if (row) {
+                        let searchData = (row.getAttribute('data-search') || '').toLowerCase();
+                        row.setAttribute('data-search', searchData + ' ' + (data.namaPelanggan || '').toLowerCase());
+                    }
+                } else {
+                    alert('Gagal menyimpan nama pelanggan: ' + (data.message || 'Error'));
+                }
+            })
+            .catch(err => {
+                alert('Terjadi kesalahan jaringan/server.');
+            });
+        }
+
+        function toggleSelectAllPerakitan(masterCb) {
+            let checkboxes = document.querySelectorAll('.perakitan-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = masterCb.checked;
+            });
+            updateBatchDeleteButtonState();
+        }
+
+        function updateBatchDeleteButtonState() {
+            let checkboxes = document.querySelectorAll('.perakitan-checkbox:checked');
+            let btnDeleteBatch = document.getElementById('btnDeleteBatch');
+            let selectedCountSpan = document.getElementById('selectedCount');
+            if (checkboxes.length > 0) {
+                btnDeleteBatch.classList.remove('d-none');
+                selectedCountSpan.innerText = checkboxes.length;
+            } else {
+                btnDeleteBatch.classList.add('d-none');
+                selectedCountSpan.innerText = '0';
+            }
+        }
+
+        function confirmDeleteAssembly(id, noRakitan) {
+            document.getElementById('deleteAssemblyID').value = id;
+            document.getElementById('deleteNoRakitanText').innerText = noRakitan;
+            var myModalEl = document.getElementById('deleteAssemblyModal');
+            var modal = bootstrap.Modal.getInstance(myModalEl) || new bootstrap.Modal(myModalEl);
+            modal.show();
+        }
+
+        function deleteBatchPerakitan() {
+            let checkboxes = document.querySelectorAll('.perakitan-checkbox:checked');
+            let selectedIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
+
+            if (selectedIds.length === 0) return;
+            if (!confirm(`Yakin ingin menghapus ${selectedIds.length} item antrian yang dipilih?`)) return;
+
+            fetch('/Perakitan/DeleteBatch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(selectedIds)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Gagal menghapus: ' + data.message);
+                }
+            });
+        }
+
+        let currentRakitanId = 0;
+        let isPrintingPerakitan = false;
+
+        function openPerakitanKwitansiModal(id, noRakitan) {
+            currentRakitanId = id;
+            var myModalEl = document.getElementById('kwitansiPerakitanModal');
+            var modal = bootstrap.Modal.getInstance(myModalEl) || new bootstrap.Modal(myModalEl);
+            modal.show();
+
+            const alertEl = document.getElementById('printAlertPerakitan');
+            if (alertEl) alertEl.style.display = 'none';
+
+            const btnDirect = document.getElementById('btnCetakDirectPerakitan');
+            if (btnDirect) btnDirect.disabled = true;
+
+            let contentEl = document.getElementById('kwitansiPerakitanModalContent');
+            contentEl.innerHTML = `
+                <div class="spinner-border text-primary my-4" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>`;
+
+            fetch(`/Perakitan/Kwitansi/${id}`)
+                .then(res => res.text())
+                .then(html => {
+                    contentEl.innerHTML = html;
+                    if (btnDirect) btnDirect.disabled = false;
+                })
+                .catch(err => {
+                    contentEl.innerHTML = `<div class="alert alert-danger">Gagal memuat kwitansi.</div>`;
+                    if (btnDirect) btnDirect.disabled = false;
+                });
+        }
+
+        async function cetakLangsungPerakitan() {
+            if (isPrintingPerakitan || !currentRakitanId) return;
+            const btn = document.getElementById('btnCetakDirectPerakitan');
+            const alertEl = document.getElementById('printAlertPerakitan');
+
+            isPrintingPerakitan = true;
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Mencetak...';
+            }
+            if (alertEl) alertEl.style.display = 'none';
+
+            try {
+                const res = await fetch('/Perakitan/PrintRaw', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rakitanId: currentRakitanId })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    if (alertEl) {
+                        alertEl.className = 'alert alert-success py-2 px-3 mb-0 mt-2 text-start';
+                        alertEl.innerHTML = '<i class="fa-solid fa-check-circle me-1"></i> Struk tercetak';
+                        alertEl.style.display = 'block';
+                        setTimeout(() => { if (alertEl) alertEl.style.display = 'none'; }, 2000);
+                    }
+                } else {
+                    if (alertEl) {
+                        alertEl.className = 'alert alert-danger py-2 px-3 mb-0 mt-2 text-start d-flex justify-content-between align-items-center';
+                        alertEl.innerHTML = `<span><i class="fa-solid fa-triangle-exclamation me-1"></i> ${data.message || 'Gagal mencetak struk servis.'}</span>
+                            <button type="button" class="btn btn-sm btn-outline-danger ms-2 py-0 px-2" onclick="cetakLangsungPerakitan()">Coba Lagi</button>`;
+                        alertEl.style.display = 'flex';
+                    }
+                }
+            } catch (err) {
+                if (alertEl) {
+                    alertEl.className = 'alert alert-danger py-2 px-3 mb-0 mt-2 text-start d-flex justify-content-between align-items-center';
+                    alertEl.innerHTML = `<span><i class="fa-solid fa-triangle-exclamation me-1"></i> Terjadi kesalahan jaringan saat mencetak.</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger ms-2 py-0 px-2" onclick="cetakLangsungPerakitan()">Coba Lagi</button>`;
+                    alertEl.style.display = 'flex';
+                }
+            } finally {
+                isPrintingPerakitan = false;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-print me-1"></i> Cetak (Enter)';
+                }
+            }
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                const modal = document.getElementById('kwitansiPerakitanModal');
+                if (modal && modal.classList.contains('show')) {
+                    const active = document.activeElement;
+                    const isInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
+                    if (!isInput && !isPrintingPerakitan) {
+                        e.preventDefault();
+                        cetakLangsungPerakitan();
+                    }
+                }
+            }
+        });
+
+        function printPerakitanThermal(paperSize) {
+            let receiptBox = document.getElementById('printableReceiptPerakitan');
+            if (!receiptBox) {
+                alert('Area cetak tidak ditemukan!');
+                return;
+            }
+            paperSize = paperSize || localStorage.getItem('thermal_paper_size') || '58mm';
+            localStorage.setItem('thermal_paper_size', paperSize);
+            let paperClass = (paperSize === '80mm') ? 'paper-80mm' : 'paper-58mm';
+            let clone = receiptBox.cloneNode(true);
+            clone.classList.remove('paper-58mm', 'paper-80mm', 'd-none');
+            clone.classList.add('receipt-container', paperClass);
+            // Bersihkan elemen barcode/SVG/canvas yang tidak diinginkan
+            clone.querySelectorAll('svg, canvas, #printableBarcodeArea, .barcode-sticker-card').forEach(el => el.remove());
+            let printContents = clone.outerHTML;
+
+            let printWin = window.open('', '_blank', 'width=650,height=750');
+            printWin.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Cetak Kwitansi Thermal - Gaya Cell</title>
+                    <style>
+                        /* Thermal Header Resets (Missing Bootstrap Classes) */
+                        .thermal-store-name { margin: 0 !important; font-size: 14px !important; font-weight: bold !important; text-transform: uppercase !important; text-align: center !important; }
+                        .thermal-store-address { margin: 1px 0 !important; font-size: 10px !important; line-height: 1.1 !important; text-align: center !important; display: block !important; }
+                        .thermal-header-container { text-align: center !important; width: 100% !important; margin-bottom: 5px !important; display: flex !important; flex-direction: column !important; align-items: center !important; gap: 0 !important; }
+                        .thermal-logo { margin: 0 auto 2px auto !important; display: block !important; }
+                        
+                        @@page {
+                            size: auto;
+                            margin: 0mm;
+                        }
+                        @@media print {
+                            html, body {
+                                margin: 0 !important;
+                                padding: 0 !important;
+                                background: #fff !important;
+                                font-family: 'Courier New', Courier, monospace !important;
+                                font-size: 11px !important;
+                                line-height: 1.3 !important;
+                                color: #000 !important;
+                                -webkit-print-color-adjust: exact !important;
+                                print-color-adjust: exact !important;
+                            }
+                            .receipt-container {
+                                width: 100% !important;
+                                max-width: 100% !important;
+                                margin: 0 !important;
+                                padding: 1mm 2mm !important;
+                                box-sizing: border-box !important;
+                                box-shadow: none !important;
+                                border-radius: 0 !important;
+                            }
+                            .paper-58mm {
+                                width: 100% !important;
+                                max-width: 100% !important;
+                                font-size: 11px !important;
+                            }
+                            .paper-80mm {
+                                width: 100% !important;
+                                max-width: 100% !important;
+                                font-size: 12.5px !important;
+                            }
+                            .receipt-container, .receipt-container * {
+                                color: #000000 !important;
+                                font-family: 'Courier New', Courier, monospace !important;
+                            }
+                            .receipt-container .fw-bold, .receipt-container strong, .receipt-container th {
+                                font-weight: 800 !important;
+                                color: #000000 !important;
+                            }
+                            .receipt-table {
+                                width: 100% !important;
+                                border-collapse: collapse !important;
+                            }
+                            .receipt-table td, 
+                            .receipt-table th {
+                                padding: 2px 0 !important;
+                                vertical-align: top !important;
+                            }
+                            .receipt-divider, .thermal-dashed {
+                                border-top: 1px dashed #000 !important;
+                                margin: 4px 0 !important;
+                                width: 100% !important;
+                            }
+                            .no-print, .btn, .modal-header, .modal-footer {
+                                display: none !important;
+                            }
+                        }
+                        @@media screen {
+                            html, body {
+                                margin: 0; padding: 24px 16px;
+                                background: #525659;
+                                font-family: 'Courier New', Courier, monospace;
+                                display: flex; justify-content: center;
+                            }
+                            .receipt-container {
+                                background: #fff;
+                                width: 380px !important;
+                                max-width: 380px !important;
+                                box-sizing: border-box;
+                                padding: 24px 22px;
+                                box-shadow: 0 6px 25px rgba(0,0,0,0.45);
+                                color: #000;
+                                font-size: 14px !important;
+                                line-height: 1.4 !important;
+                                border-radius: 6px;
+                            }
+                            .receipt-container.paper-58mm,
+                            .receipt-container.paper-80mm {
+                                width: 380px !important;
+                                max-width: 380px !important;
+                                font-size: 14px !important;
+                            }
+                            .receipt-container div:not(.thermal-header-container):not(.thermal-store-address),
+                            .receipt-container span,
+                            .receipt-container p:not(.thermal-store-address),
+                            .receipt-container td,
+                            .receipt-container th {
+                                font-size: 13.5px !important;
+                            }
+                            .receipt-container h5.thermal-store-name {
+                                font-size: 14px !important;
+                                line-height: 1.1 !important;
+                            }
+                            .receipt-container .thermal-store-address {
+                                font-size: 11.5px !important;
+                                line-height: 1.15 !important;
+                            }
+                            .receipt-container small,
+                            .receipt-container .small {
+                                font-size: 12px !important;
+                            }
+                            .thermal-header-container {
+                                text-align: center !important;
+                                margin-left: auto !important;
+                                margin-right: auto !important;
+                                width: 100% !important;
+                            }
+                            .thermal-logo, 
+                            .thermal-store-name,
+                            .thermal-store-address {
+                                text-align: center !important;
+                                margin-left: auto !important;
+                                margin-right: auto !important;
+                                display: block !important;
+                                width: 100% !important;
+                            }
+                            .receipt-table { width: 100%; border-collapse: collapse; }
+                            .receipt-table td, .receipt-table th { padding: 4px 0; vertical-align: top; }
+                            .receipt-divider, .thermal-dashed { border-top: 1px dashed #000; margin: 8px 0; width: 100%; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    ${printContents}
+                    <script>
+                        setTimeout(function() {
+                            window.print();
+                            window.close();
+                        }, 500);
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWin.document.close();
+            printWin.focus();
+        }
+
+        function printPerakitanA4() {
+            let notaA4 = document.getElementById('printableNotaA4Perakitan');
+            if (!notaA4) {
+                alert('Area cetak tidak ditemukan!');
+                return;
+            }
+            let printWin = window.open('', '_blank', 'width=950,height=800');
+            printWin.document.write(`
+                <html>
+                <head>
+                    <title>Cetak Kwitansi Nota A4 - Gaya Cell</title>
+                    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+                    <script src="/lib/html2pdf.bundle.min.js"><\/script>
+                    <style>
+                        @@page {
+                            size: A4 portrait;
+                            margin: 10mm;
+                        }
+                        @@media print {
+                            .no-print { display: none !important; }
+                            html, body {
+                                width: 100% !important;
+                                min-width: 0 !important;
+                                max-width: 100% !important;
+                                height: auto !important;
+                                margin: 0 !important;
+                                padding: 0 !important;
+                                background: #fff !important;
+                                -webkit-print-color-adjust: exact !important;
+                                print-color-adjust: exact !important;
+                            }
+                            .container-faktur-a4 {
+                                width: 100% !important;
+                                max-width: 210mm !important;
+                                margin: 0 auto !important;
+                                padding: 0 !important;
+                                box-shadow: none !important;
+                                border: none !important;
+                                page-break-after: avoid !important;
+                                page-break-inside: avoid !important;
+                                break-inside: avoid !important;
+                            }
+                            table { width: 100% !important; border-collapse: collapse !important; }
+                            table, tr, td, th, div { page-break-inside: avoid !important; break-inside: avoid !important; }
+                        }
+                        @@media screen {
+                            html, body {
+                                margin: 0; padding: 24px 16px;
+                                background: #525659; color: #0F172A;
+                                font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                                font-size: 13px; line-height: 1.45;
+                                display: flex; justify-content: center;
+                            }
+                            .container-faktur-a4 {
+                                width: 210mm !important;
+                                min-height: 297mm !important;
+                                max-width: 100% !important;
+                                margin: 0 auto !important;
+                                padding: 12mm 15mm !important;
+                                background: #fff !important;
+                                color: #0F172A !important;
+                                border-radius: 2px !important;
+                                box-shadow: 0 6px 25px rgba(0,0,0,0.45) !important;
+                                box-sizing: border-box !important;
+                            }
+                        }
+                        *, *::before, *::after { box-sizing: border-box; }
+                        table { width: 100%; border-collapse: collapse; }
+                        img { max-width: 100%; height: auto; }
+                    </style>
+                </head>
+                <body>
+                    <div class="container-faktur-a4" id="perakitanDoc">${notaA4.innerHTML}</div>
+                    <script>
+                        setTimeout(function() {
+                            window.print();
+                            window.close();
+                        }, 500);
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWin.document.close();
+            printWin.focus();
+        }
+
+        function downloadPerakitanPdf() {
+            let notaA4 = document.getElementById('printableNotaA4Perakitan');
+            if (!notaA4) {
+                alert('Area cetak tidak ditemukan!');
+                return;
+            }
+            var clone = notaA4.cloneNode(true);
+            clone.style.display = 'block';
+            clone.style.width = '190mm';
+            clone.style.background = '#ffffff';
+
+            var container = document.createElement('div');
+            container.style.position = 'fixed';
+            container.style.top = '-9999px';
+            container.style.left = '0';
+            container.style.width = '210mm';
+            container.style.background = '#ffffff';
+            container.appendChild(clone);
+            document.body.appendChild(container);
+
+            var opt = {
+                margin: [10, 10, 10, 10],
+                filename: 'Kwitansi_Perakitan_GayaCell.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, logging: false },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            if (typeof html2pdf !== 'undefined') {
+                html2pdf().set(opt).from(clone).save().then(function() {
+                    document.body.removeChild(container);
+                }).catch(function(err) {
+                    console.error(err);
+                    document.body.removeChild(container);
+                });
+            } else {
+                alert('Library PDF sedang dimuat, silakan coba sesaat lagi.');
+                document.body.removeChild(container);
+            }
+        }
+    </script>
+}

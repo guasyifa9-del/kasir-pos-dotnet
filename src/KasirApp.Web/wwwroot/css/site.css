@@ -1,0 +1,362 @@
+/* KasirApp Gaya Cell Custom Overrides */
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+}
+
+/* Utilities */
+.max-w-3xl { max-width: 48rem; }
+.max-w-4xl { max-width: 56rem; }
+.max-w-5xl { max-width: 64rem; }
+
+/* Custom scrollbars for containers */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--bg-app, #F8FAFC);
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Action Buttons in Modal (Global) */
+.modal-footer .btn,
+.modal-footer .btn-pro {
+  font-size: 11px !important;
+  padding: 5px 10px !important;
+  line-height: 1.2 !important;
+  font-weight: 500 !important;
+  height: auto !important;
+}
+
+.print-action-wrapper { 
+  display: flex; gap: 5px; width: 100%; align-items: center; flex-wrap: nowrap;
+}
+.print-action-wrapper .btn,
+.print-action-wrapper .form-select {
+  flex: 1;
+  display: flex !important; flex-direction: row !important;
+  justify-content: center !important; align-items: center !important;
+  gap: 4px !important; padding: 4px 6px !important;
+  font-size: 0.68rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  border-radius: 5px !important;
+  line-height: 1 !important;
+}
+
+/* ============================================================
+   GLOBAL PRINT SYSTEM - A4 & THERMAL VIEWER
+   ============================================================ */
+
+/* A4 & Thermal Screen Preview Containers ("PDF Viewer" Look) */
+@media screen {
+  #receiptModal .modal-body,
+  #detailReceiptModal .modal-body,
+  #kwitansiPerakitanModal .modal-body,
+  #modalKwitansiPreview .modal-body,
+  .receipt-modal-body,
+  .pdf-viewer-mode,
+  .preview-container-a4 {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    background-color: #525659 !important;
+    padding: 24px 16px !important;
+    overflow-y: auto !important;
+  }
+
+  /* White A4 Paper Sheet centered in PDF Viewer */
+  .a4-paper-sheet,
+  .container-faktur-a4,
+  .kwitansi-cicilan-container,
+  .barcode-container-a4,
+  .laporan-container-a4,
+  .labarugi-container-a4 {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 12mm 15mm !important;
+    background: #ffffff !important;
+    color: #0F172A !important;
+    box-shadow: 0 6px 25px rgba(0, 0, 0, 0.45) !important;
+    border-radius: 2px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Thermal Receipt Paper in Screen Preview: 380px, font 14px, dark crisp text */
+  .receipt-container {
+    width: 380px !important;
+    max-width: 380px !important;
+    margin: 0 auto !important;
+    padding: 24px 22px !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: 'Courier New', Courier, monospace !important;
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+    border-radius: 6px !important;
+    box-shadow: 0 6px 25px rgba(0, 0, 0, 0.45) !important;
+    box-sizing: border-box !important;
+  }
+
+  .receipt-container.paper-58mm,
+  .receipt-container.paper-80mm {
+    width: 380px !important;
+    max-width: 380px !important;
+    font-size: 14px !important;
+  }
+
+  .receipt-container,
+  .receipt-container * {
+    font-family: 'Courier New', Courier, monospace !important;
+    color: #000000 !important;
+  }
+
+  .receipt-container div,
+  .receipt-container span,
+  .receipt-container p,
+  .receipt-container td,
+  .receipt-container th,
+  .receipt-container table {
+    font-size: 13.5px !important;
+    line-height: 1.35 !important;
+  }
+
+  .receipt-container h5 {
+    font-size: 17px !important;
+    font-weight: 800 !important;
+  }
+
+  /* Tighten thermal header spacing on screen preview */
+  .receipt-container .thermal-header-container {
+    gap: 0 !important;
+    margin-bottom: 2px !important;
+    padding: 0 !important;
+  }
+  .receipt-container .thermal-header-container > * {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.15 !important;
+  }
+  .receipt-container .thermal-header-container .thermal-logo {
+    margin-bottom: 3px !important;
+  }
+  .receipt-container .thermal-header-container h5,
+  .receipt-container .thermal-header-container .thermal-store-name {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.1 !important;
+    font-size: 17px !important;
+  }
+  .receipt-container .thermal-header-container .thermal-store-address {
+    margin: 1px 0 !important;
+    padding: 0 !important;
+    line-height: 1.15 !important;
+    font-size: 12.5px !important;
+  }
+  .receipt-container .thermal-header-container .thermal-dashed,
+  .receipt-container .thermal-header-container .receipt-divider {
+    margin: 5px 0 2px 0 !important;
+  }
+
+  .receipt-container small,
+  .receipt-container .small,
+  .receipt-container [style*="font-size: 9"],
+  .receipt-container [style*="font-size: 8"],
+  .receipt-container [style*="font-size: 10"] {
+    font-size: 12px !important;
+  }
+
+  .receipt-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .receipt-table td, 
+  .receipt-table th {
+    padding: 4px 0 !important;
+    vertical-align: top;
+  }
+
+  .receipt-divider, .thermal-dashed {
+    border-top: 1px dashed #000000 !important;
+    margin: 8px 0 !important;
+    width: 100% !important;
+  }
+}
+
+/* ============================================================
+   @MEDIA PRINT - ABSOLUTE SEPARATION BETWEEN A4 & THERMAL
+   ============================================================ */
+@media print {
+  .no-print, .btn, .modal-header, .modal-footer, .print-guide-banner,
+  .receipt-container svg, .receipt-container canvas, #printableBarcodeArea, .barcode-sticker-card {
+    display: none !important;
+  }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Reset outer preview viewer background */
+  #receiptModal .modal-body,
+  #detailReceiptModal .modal-body,
+  #kwitansiPerakitanModal .modal-body,
+  #modalKwitansiPreview .modal-body,
+  .receipt-modal-body,
+  .pdf-viewer-mode,
+  .preview-container-a4 {
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  /* A4 Print Layout Rules: Full 210mm utilization, 0 thermal CSS leakage */
+  .print-mode-a4,
+  .a4-paper-sheet,
+  .container-faktur-a4,
+  .kwitansi-cicilan-container,
+  .barcode-container-a4,
+  .laporan-container-a4,
+  .labarugi-container-a4 {
+    width: 100% !important;
+    max-width: 210mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    box-sizing: border-box !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Auto-Responsive Thermal Print Layout (58mm & 80mm) */
+  .print-mode-thermal,
+  .receipt-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 1mm 2mm !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-sizing: border-box !important;
+  }
+
+  .paper-58mm {
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 11px !important;
+  }
+
+  .paper-80mm {
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 12.5px !important;
+  }
+
+  /* Deep Black Thermal Ink & Bold Text */
+  .receipt-container,
+  .receipt-container * {
+    color: #000000 !important;
+    font-family: 'Courier New', Courier, monospace !important;
+  }
+
+  .receipt-container .fw-bold,
+  .receipt-container strong,
+  .receipt-container th,
+  .receipt-container .item-name,
+  .receipt-container .item-price,
+  .receipt-container .total-amount {
+    font-weight: 800 !important;
+    color: #000000 !important;
+  }
+
+  .receipt-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  .receipt-table td, 
+  .receipt-table th {
+    padding: 2px 0 !important;
+    vertical-align: top !important;
+    color: #000000 !important;
+  }
+
+  .receipt-divider, .thermal-dashed {
+    border-top: 1px dashed #000000 !important;
+    margin: 4px 0 !important;
+    width: 100% !important;
+  }
+
+  /* Tighten thermal header spacing in print output */
+  .receipt-container .thermal-header-container {
+    gap: 0 !important;
+    margin-bottom: 2px !important;
+    padding: 0 !important;
+  }
+  .receipt-container .thermal-header-container > * {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.1 !important;
+  }
+  .receipt-container .thermal-header-container .thermal-logo {
+    margin-bottom: 1px !important;
+  }
+  .receipt-container .thermal-header-container h5,
+  .receipt-container .thermal-header-container .thermal-store-name {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+  }
+  .receipt-container .thermal-header-container .thermal-store-address {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.1 !important;
+  }
+  .receipt-container .thermal-header-container .thermal-dashed,
+  .receipt-container .thermal-header-container .receipt-divider {
+    margin: 3px 0 1px 0 !important;
+  }
+}

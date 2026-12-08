@@ -1,0 +1,1413 @@
+@model IEnumerable<KasirApp.Business.DTOs.ItemDto>
+@{
+    ViewData["Title"] = "Inventaris";
+}
+
+<style>
+    .item-thumbnail-box {
+        width: 48px;
+        height: 48px;
+        border-radius: var(--radius-md);
+        object-fit: cover;
+        background: var(--bg-muted);
+        border: 1px solid var(--border-light);
+        flex-shrink: 0;
+    }
+
+    .multi-unit-badge {
+        background: var(--color-primary-light);
+        color: var(--color-primary);
+        font-size: 0.65rem;
+        font-weight: 600;
+        border-radius: 4px;
+        padding: 2px 6px;
+    }
+</style>
+
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold m-0" style="font-size: 1.1rem;">Manajemen Inventaris</h5>
+        <small class="text-muted" style="font-size: 0.78rem;">Kelola produk, stok, dan varian barang toko.</small>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn-pro btn-pro-outline" onclick="openPrintBarcodeModal()">
+            <i class="fa-solid fa-barcode" style="color: var(--color-primary);"></i> Cetak Stiker Barcode
+        </button>
+        <a asp-controller="Item" asp-action="ExportCsv" asp-route-q="@ViewBag.SearchQuery" asp-route-category="@ViewBag.CurrentCategory" class="btn-pro btn-pro-outline">
+            <i class="fa-solid fa-file-csv" style="color: #16A34A;"></i> Export CSV
+        </a>
+        <button type="button" class="btn-pro btn-pro-success" data-bs-toggle="modal" data-bs-target="#importModal">
+            <i class="fa-solid fa-file-excel"></i> Import CSV
+        </button>
+        <button type="button" class="btn-pro btn-pro-primary" data-bs-toggle="modal" data-bs-target="#addItemModal">
+            <i class="fa-solid fa-plus"></i> Tambah Item
+        </button>
+    </div>
+</div>
+
+<!-- Search & Filter -->
+<div class="card-custom p-3 mb-4">
+    <form method="get" class="row g-2 align-items-center" id="searchItemForm">
+        <div class="col-md-4">
+            <div class="input-group">
+                <span class="input-group-text bg-white border-end-0" style="border-radius: var(--radius-md) 0 0 var(--radius-md);"><i class="fa-solid fa-magnifying-glass" style="color: var(--text-muted); font-size: 0.82rem;"></i></span>
+                <input type="text" name="q" id="itemSearchInput" value="@ViewBag.SearchQuery" class="form-control border-start-0" placeholder="Cari SKU, nama, atau barcode..." style="border-radius: 0 var(--radius-md) var(--radius-md) 0;" autocomplete="off" />
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select name="category" class="form-select" onchange="document.getElementById('searchItemForm').submit()">
+                <option value="Semua">Semua Kategori</option>
+                @if (ViewBag.Categories != null)
+                {
+                    foreach (var cat in (IEnumerable<string>)ViewBag.Categories)
+                    {
+                        <option value="@cat" selected="@(ViewBag.CurrentCategory == cat)">@cat</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="stockStatus" class="form-select" onchange="document.getElementById('searchItemForm').submit()">
+                <option value="Semua" selected="@(ViewBag.CurrentStockStatus == "Semua")">Semua Status Stok</option>
+                <option value="Kritis" selected="@(ViewBag.CurrentStockStatus == "Kritis" || ViewBag.CurrentStockStatus == "Menipis")">⚠️ Stok Menipis / Kritis</option>
+                <option value="Habis" selected="@(ViewBag.CurrentStockStatus == "Habis")">🚫 Stok Habis (0 Pcs)</option>
+                <option value="Sehat" selected="@(ViewBag.CurrentStockStatus == "Sehat")">✅ Stok Sehat</option>
+                <option value="Jasa" selected="@(ViewBag.CurrentStockStatus == "Jasa")">🔧 Jasa / Layanan</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="supplierId" class="form-select" onchange="document.getElementById('searchItemForm').submit()">
+                <option value="">Semua Supplier</option>
+                @if (ViewBag.Suppliers != null)
+                {
+                    foreach (var sup in (IEnumerable<KasirApp.Data.Entities.Supplier>)ViewBag.Suppliers)
+                    {
+                        <option value="@sup.SupplierID" selected="@(ViewBag.CurrentSupplierId == sup.SupplierID)">@sup.SupplierName</option>
+                    }
+                }
+            </select>
+        </div>
+    </form>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card stat-red" style="cursor: pointer;" onclick="location.href='@Url.Action("Index", "Item", new { stockStatus = "Kritis" })'" title="Klik untuk melihat stok kritis/menipis">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Stok Kritis / Menipis</div>
+                    <div class="stat-value" style="font-size: 1.35rem;">@Model.Count(i => i.IsPhysicalStock && i.StockAvailable <= i.MinStock) <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">item</span></div>
+                </div>
+                <div class="stat-icon" style="background: #FEF2F2; color: #EF4444;">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+            </div>
+            <div class="progress mt-3"><div class="progress-bar bg-danger" style="width: 100%"></div></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card stat-green" style="cursor: pointer;" onclick="location.href='@Url.Action("Index", "Item", new { stockStatus = "Sehat" })'" title="Klik untuk melihat stok sehat">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Stok Sehat</div>
+                    <div class="stat-value" style="font-size: 1.35rem;">@Model.Count(i => i.IsPhysicalStock && i.StockAvailable > i.MinStock) <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">item</span></div>
+                </div>
+                <div class="stat-icon" style="background: #F0FDF4; color: #16A34A;">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+            </div>
+            <div class="progress mt-3"><div class="progress-bar bg-success" style="width: 100%"></div></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card stat-purple" style="cursor: pointer;" onclick="location.href='@Url.Action("Index", "Item")'" title="Klik untuk melihat semua produk">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Total Produk Inventaris</div>
+                    <div class="stat-value" style="font-size: 1.35rem;">@Model.Count() <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">item</span></div>
+                </div>
+                <div class="stat-icon" style="background: #F5F3FF; color: #8B5CF6;">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+            </div>
+            <div class="progress mt-3"><div class="progress-bar" style="width: 100%; background: #8B5CF6;"></div></div>
+        </div>
+    </div>
+</div>
+
+<!-- Data Table -->
+<div class="card-custom p-4">
+    <div class="table-responsive">
+        <table class="table table-pro align-middle" id="inventoryTable">
+            <thead>
+                <tr>
+                    <th style="width: 36px; text-align: center;"><input type="checkbox" id="selectAllItems" class="form-check-input" onchange="toggleSelectAllItems(this)" title="Pilih Semua" /></th>
+                    <th>Detail Item</th>
+                    <th>Kategori</th>
+                    <th>Level Stok</th>
+                    <th>Harga Jual</th>
+                    <th style="width: 50px;">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr data-search="@(item.ItemName?.ToLower()) @(item.SKU?.ToLower()) @(item.Barcode?.ToLower()) @(item.Category?.ToLower()) @(item.Brand?.ToLower())">
+                        <td class="text-center">
+                            <input type="checkbox" class="item-checkbox form-check-input" data-id="@item.ItemID" data-name="@item.ItemName" data-sku="@item.SKU" data-barcode="@item.Barcode" data-price="@item.PriceSell" />
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-3">
+                                @if (!string.IsNullOrEmpty(item.PhotoPath))
+                                {
+                                    <img src="@item.PhotoPath" alt="@item.ItemName" class="item-thumbnail-box" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=100&q=80';" />
+                                }
+                                else
+                                {
+                                    <div class="item-thumbnail-box d-flex align-items-center justify-content-center">
+                                        <i class="fa-solid fa-mobile-screen" style="color: var(--text-muted);"></i>
+                                    </div>
+                                }
+                                <div>
+                                    <div class="fw-semibold" style="font-size: 0.85rem;">
+                                        @item.ItemName
+                                        @if (item.Status == "Nonaktif")
+                                        {
+                                            <span class="badge bg-secondary ms-1" style="font-size: 0.62rem; font-weight: 500;">Nonaktif</span>
+                                        }
+                                    </div>
+                                    <small style="color: var(--text-muted); font-size: 0.72rem;">SKU: @item.SKU @(!string.IsNullOrEmpty(item.Barcode) ? $" | BC: {item.Barcode}" : "")</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="badge-soft-neutral">@item.Category</span></td>
+                        <td>
+                            @if (string.Equals(item.ItemType, "Jasa", StringComparison.OrdinalIgnoreCase) || string.Equals(item.ItemType, "Layanan", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge" style="background: #E0F2FE; color: #0369A1; font-weight: 600; font-size: 0.75rem; padding: 4px 8px;">
+                                        <i class="fa-solid fa-wrench me-1"></i> Jasa / Non-Stok
+                                    </span>
+                                </div>
+                                <div class="progress mt-1" style="height: 4px;">
+                                    <div class="progress-bar bg-info" style="width: 100%;"></div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                                    @if (item.StockAvailable <= 0)
+                                    {
+                                        <span style="color: #DC2626; font-weight: 700;">0 Pcs <span class="badge bg-danger ms-1" style="font-size: 0.65rem;">Habis</span></span>
+                                    }
+                                    else if (item.StockAvailable <= item.MinStock)
+                                    {
+                                        <span style="color: #D97706; font-weight: 600;">@item.StockAvailable Pcs <span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">Menipis</span></span>
+                                    }
+                                    else
+                                    {
+                                        <span style="color: #16A34A;">@item.StockAvailable Pcs</span>
+                                    }
+                                    <span style="color: var(--text-muted);">Min: @item.MinStock</span>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-bar @(item.StockAvailable <= 0 ? "bg-danger" : (item.StockAvailable <= item.MinStock ? "bg-warning" : "bg-success"))" style="width: @(item.StockAvailable <= 0 ? 100 : Math.Min(100, item.StockAvailable * 5))%"></div>
+                                </div>
+                            }
+                        </td>
+                        <td>
+                            <div class="fw-semibold" style="font-size: 0.85rem;">@FormatUtil.ToRupiah(item.PriceSell)</div>
+                            <small style="color: var(--text-muted); font-size: 0.7rem;">Retail / Pcs</small>
+                        </td>
+                        <td>
+                            <div class="dropdown">
+                                <button class="btn btn-sm border-0 p-1" type="button" data-bs-toggle="dropdown" style="color: var(--text-muted);">
+                                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <button type="button" class="dropdown-item" style="color: var(--color-primary);" onclick='openEditModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(item)))'>
+                                            <i class="fa-solid fa-pen-to-square me-2"></i> Edit
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button" class="dropdown-item" style="color: #B45309;" onclick='openOpnameSingleModal(@item.ItemID, "@item.StockAvailable")'>
+                                            <i class="fa-solid fa-boxes-packing me-2"></i> Stok Opname
+                                        </button>
+                                    </li>
+                                    <li><hr class="dropdown-divider my-1"></li>
+                                    <li>
+                                         <button type="button" class="dropdown-item" style="color: #DC2626;" onclick='confirmDeleteItem(@item.ItemID, "@(item.ItemName?.Replace("\"", "\\\"") ?? "")")'>
+                                            <i class="fa-solid fa-trash-can me-2"></i> Hapus
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal fade" id="importModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Item" asp-action="ImportCsv" method="post" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-file-excel me-2"></i> Import Massal Data Barang</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small mb-3">Upload file CSV berisi daftar barang. Pastikan format kolom sesuai template.</p>
+                    <div class="mb-3">
+                        <a asp-controller="Item" asp-action="DownloadTemplate" class="btn-pro btn-pro-outline" style="font-size: 0.78rem;">
+                            <i class="fa-solid fa-download"></i> Download Template
+                        </a>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Pilih File CSV</label>
+                        <input type="file" name="csvFile" class="form-control" accept=".csv" required />
+                    </div>
+                    <div class="p-3 rounded-3 small" style="background: var(--bg-muted); color: var(--text-secondary); font-size: 0.75rem;">
+                        <i class="fa-solid fa-circle-info me-1" style="color: var(--color-primary);"></i>
+                        Format: <code>SKU, Barcode, ItemName, Category, Brand, PriceBuy, PriceSell, StockAvailable, MinStock, PhotoPath</code>
+                        <div class="mt-1 text-muted"><i class="fa-solid fa-check me-1" style="color: #10B981;"></i> <em>Catatan:</em> Kolom <strong>PriceBuy</strong> (Harga Modal) bersifat opsional, cukup diisi <code>0</code> jika toko Anda belum mencatat harga beli.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-success">Proses Import</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Item Modal -->
+<div class="modal fade" id="addItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Item" asp-action="Create" method="post" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-box me-2"></i> Tambah Item Baru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label m-0">SKU</label>
+                                <a href="javascript:void(0)" onclick="generateAutoSku()" style="font-size: 0.72rem; color: var(--color-primary); text-decoration: none;"><i class="fa-solid fa-wand-magic me-1"></i>Auto SKU</a>
+                            </div>
+                            <input type="text" name="SKU" id="addSkuField" class="form-control" required placeholder="Contoh: ACC-HP-010" autocomplete="off" />
+                        </div>
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label m-0">Barcode <span class="text-success fw-semibold" style="font-size: 0.7rem;"><i class="fa-solid fa-barcode me-1"></i>Scan Iware/Ketik</span></label>
+                                <div class="d-flex gap-2">
+                                    <a href="javascript:void(0)" onclick="openItemCameraScanner('addBarcodeField')" style="font-size: 0.72rem; color: var(--color-primary); text-decoration: none;"><i class="fa-solid fa-camera me-1"></i>Kamera</a>
+                                    <a href="javascript:void(0)" onclick="generateAutoBarcode()" style="font-size: 0.72rem; color: #F59E0B; text-decoration: none;"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Auto Barcode</a>
+                                </div>
+                            </div>
+                            <div class="input-group">
+                                <input type="text" name="Barcode" id="addBarcodeField" class="form-control" required placeholder="Tembak barcode dengan scanner Iware..." autocomplete="off" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="openItemCameraScanner('addBarcodeField')" title="Buka Kamera Scan"><i class="fa-solid fa-camera"></i></button>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">Nama Item</label>
+                            <input type="text" name="ItemName" class="form-control" required placeholder="Contoh: Fast Charger Type-C 65W" autocomplete="off" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Kategori (Ketik atau Pilih)</label>
+                            <input type="text" name="Category" list="categoryDatalist" class="form-control" placeholder="Pilih atau ketik..." required value="Aksesoris HP" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Brand / Merek</label>
+                            <input type="text" name="Brand" list="brandDatalist" class="form-control" placeholder="Pilih atau ketik..." />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Harga Beli / Modal <span class="text-muted fw-normal" style="font-size: 0.72rem;">(Opsional - Default 0)</span></label>
+                            <input type="number" name="PriceBuy" class="form-control" value="0" placeholder="0 (Boleh kosong)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Harga Jual (Rp)</label>
+                            <input type="number" name="PriceSell" class="form-control" required placeholder="0" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Stok Awal</label>
+                            <input type="number" name="StockAvailable" class="form-control" value="10" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Stok Minimum</label>
+                            <input type="number" name="MinStock" class="form-control" value="5" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Tipe Item</label>
+                            <select name="ItemType" class="form-select">
+                                <option value="Barang">Barang</option>
+                                <option value="Jasa">Jasa / Service</option>
+                                <option value="Rakitan">Rakitan</option>
+                            </select>
+                        </div>
+                        <div class="col-md-12 border-top pt-3 mt-2">
+                            <label class="form-label"><i class="fa-solid fa-image me-1" style="color: var(--color-primary);"></i> Foto Produk</label>
+                            <input type="file" name="photoFile" class="form-control" accept="image/*" />
+                            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Format: JPG, PNG, WebP</small>
+                        </div>
+                        <div class="col-md-12">
+                            <a href="javascript:void(0)" class="small text-decoration-none" style="color: var(--color-primary); font-size: 0.78rem;" onclick="var el=document.getElementById('addUrlBox'); el.classList.toggle('d-none');">+ URL Gambar (Opsional)</a>
+                            <div id="addUrlBox" class="mt-2 d-none">
+                                <input type="text" name="PhotoPath" class="form-control form-control-sm" placeholder="https://domain.com/gambar.jpg" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Item Modal -->
+<div class="modal fade" id="editItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Item" asp-action="Update" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="ItemID" id="editItemID" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-pen-to-square me-2"></i> Edit Item & Stok</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">SKU</label>
+                            <input type="text" name="SKU" id="editSKU" class="form-control" required autocomplete="off" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Barcode</label>
+                            <div class="input-group">
+                                <input type="text" name="Barcode" id="editBarcode" class="form-control" required autocomplete="off" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="openItemCameraScanner('editBarcode')" title="Scan Barcode Kamera"><i class="fa-solid fa-camera"></i></button>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">Nama Item</label>
+                            <input type="text" name="ItemName" id="editItemName" class="form-control" required autocomplete="off" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Kategori</label>
+                            <input type="text" name="Category" id="editCategory" list="categoryDatalist" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Brand</label>
+                            <input type="text" name="Brand" id="editBrand" list="brandDatalist" class="form-control" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Harga Beli / Modal <span class="text-muted fw-normal" style="font-size: 0.72rem;">(Opsional)</span></label>
+                            <input type="number" name="PriceBuy" id="editPriceBuy" class="form-control" placeholder="0" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Harga Jual (Rp)</label>
+                            <input type="number" name="PriceSell" id="editPriceSell" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Stok Saat Ini</label>
+                            <input type="number" name="StockAvailable" id="editStockAvailable" class="form-control fw-semibold" style="color: #16A34A;" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Stok Minimum</label>
+                            <input type="number" name="MinStock" id="editMinStock" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Status</label>
+                            <select name="Status" id="editStatus" class="form-select">
+                                <option value="Aktif">Aktif</option>
+                                <option value="Nonaktif">Nonaktif</option>
+                            </select>
+                        </div>
+                        <div class="col-md-12 border-top pt-3 mt-2">
+                            <label class="form-label"><i class="fa-solid fa-image me-1" style="color: var(--color-primary);"></i> Upload Foto Baru</label>
+                            <input type="file" name="photoFile" class="form-control" accept="image/*" />
+                            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Biarkan kosong jika tidak ingin mengubah foto.</small>
+                        </div>
+                        <div class="col-md-12">
+                            <a href="javascript:void(0)" class="small text-decoration-none" style="color: var(--color-primary); font-size: 0.78rem;" onclick="var el=document.getElementById('editUrlBox'); el.classList.toggle('d-none');">+ URL Gambar (Opsional)</a>
+                            <div id="editUrlBox" class="mt-2 d-none">
+                                <input type="text" name="PhotoPath" id="editPhotoPath" class="form-control form-control-sm" placeholder="https://domain.com/gambar.jpg" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Opname Modal -->
+<div class="modal fade" id="opnameModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Item" asp-action="StockOpname" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-boxes-packing me-2"></i> Stok Opname</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Pilih Item</label>
+                        <select name="ItemID" class="form-select" required onchange="fillOpnamePhysicalQty(this)">
+                            <option value="" disabled selected>-- Pilih barang --</option>
+                            @foreach (var item in Model)
+                            {
+                                <option value="@item.ItemID" data-stock="@item.StockAvailable">@item.ItemName (Stok: @item.StockAvailable)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Jumlah Fisik Sebenarnya</label>
+                        <input type="number" name="PhysicalQty" class="form-control form-control-lg fw-semibold" required placeholder="0" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Keterangan</label>
+                        <input type="text" name="Keterangan" class="form-control" placeholder="Contoh: Penyesuaian fisik" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro" style="background: #F59E0B; color: #FFFFFF;">Simpan Opname</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Print Barcode Sticker Modal -->
+<div class="modal fade" id="printBarcodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-barcode me-2" style="color: var(--color-primary);"></i> Cetak Stiker Barcode</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-4 border-end pe-md-4">
+                        <h6 class="fw-bold mb-3" style="font-size: 0.9rem;">Pengaturan Label Barcode</h6>
+                        <div class="mb-3">
+                            <label class="form-label">Jumlah Cetak Per Item</label>
+                            <input type="number" id="barcodeQtyPerItem" class="form-control" value="1" min="1" max="100" onchange="renderBarcodePreview()" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Format Layout Cetak</label>
+                            <select id="barcodeLayoutSelect" class="form-select" onchange="renderBarcodePreview()">
+                                <option value="thermal">Stiker Roll Thermal (40x20mm / 50x30mm)</option>
+                                <option value="a4-3col" selected>Kertas A4 Grid Label (3 Kolom x 10 Baris - 30 pcs/lembar)</option>
+                                <option value="a4-2col">Kertas A4 Grid Label (2 Kolom x 7 Baris - 14 pcs/lembar)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Elemen Tambahan Label</label>
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" id="showItemNameCheck" checked onchange="renderBarcodePreview()">
+                                <label class="form-check-label small" for="showItemNameCheck">Tampilkan Nama Barang</label>
+                            </div>
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" id="showPriceCheck" checked onchange="renderBarcodePreview()">
+                                <label class="form-check-label small" for="showPriceCheck">Tampilkan Harga Jual</label>
+                            </div>
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" id="showCodeCheck" checked onchange="renderBarcodePreview()">
+                                <label class="form-check-label small" for="showCodeCheck">Tampilkan Kode (Barcode/SKU)</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-8 ps-md-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold m-0" style="font-size: 0.9rem;">Pratinjau Hasil Cetak (<span id="totalBarcodeCount">0</span> stiker)</h6>
+                        </div>
+                        <div id="barcodePreviewContainer" class="p-3 border rounded-3 bg-white overflow-auto" style="max-height: 420px; min-height: 220px;">
+                            <!-- Dynamic preview labels injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between align-items-center">
+                <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Batal Cetak Stiker
+                </button>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn-pro btn-pro-success" onclick="downloadBarcodePdfFromModal()">
+                        <i class="fa-solid fa-file-pdf me-1"></i> Unduh PDF (A4)
+                    </button>
+                    <button type="button" class="btn-pro btn-pro-primary" onclick="printBarcodeStickers()">
+                        <i class="fa-solid fa-print me-1"></i> Cetak Stiker Sekarang
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden Printable Area for Media Print -->
+<div id="printableBarcodeArea" class="d-none"></div>
+
+<!-- Datalists -->
+<datalist id="categoryDatalist">
+    @if (ViewBag.Categories != null)
+    {
+        foreach (var cat in (IEnumerable<string>)ViewBag.Categories)
+        {
+            <option value="@cat"></option>
+        }
+    }
+</datalist>
+<datalist id="brandDatalist">
+    @if (ViewBag.Brands != null)
+    {
+        foreach (var b in (IEnumerable<string>)ViewBag.Brands)
+        {
+            <option value="@b"></option>
+        }
+    }
+</datalist>
+
+<!-- Delete Item Modal -->
+<div class="modal fade" id="deleteItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Item" asp-action="Delete" method="post">
+                <input type="hidden" name="id" id="deleteItemID" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2" style="color: #DC2626;"></i> Hapus Barang</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center mb-3" style="width: 56px; height: 56px; background: #FEF2F2; color: #DC2626;">
+                        <i class="fa-solid fa-trash-can fs-4"></i>
+                    </div>
+                    <h6 class="fw-semibold mb-2" id="deleteItemNameDisplay"></h6>
+                    <p class="text-muted small m-0">Yakin ingin menghapus data barang ini?</p>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-danger">Hapus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Camera Scanner Modal for Item -->
+<div class="modal fade" id="itemCameraModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-camera me-2"></i> Scan Barcode Kamera</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" onclick="stopItemCameraScanner()"></button>
+            </div>
+            <div class="modal-body text-center p-3">
+                <p class="text-muted small mb-2">Arahkan kamera ke barcode produk atau foto barcode dari kamera HP.</p>
+                <div id="itemCameraScannerContainer" style="width: 100%; min-height: 250px;" class="border rounded-3 overflow-hidden bg-black mb-3"></div>
+                <div class="mb-3 small fw-semibold text-primary" id="itemCameraStatusText">Mempersiapkan Kamera...</div>
+
+                <div class="p-2 rounded-3" style="background: var(--bg-muted); border: 1px dashed var(--border-color);">
+                    <label for="itemCameraFileInput" class="btn btn-pro btn-pro-primary w-100 justify-content-center py-2 cursor-pointer m-0">
+                        <i class="fa-solid fa-camera-retro me-2"></i> Ambil Foto / Pilih Barcode (Kamera HP)
+                    </label>
+                    <input type="file" id="itemCameraFileInput" accept="image/*" capture="environment" style="display: none;" onchange="scanItemBarcodeFileFromInput(this)" />
+                    <small class="d-block text-muted mt-1" style="font-size: 0.72rem;">Solusi scan cepat untuk HP via akses IP (http://192.168.x.x)</small>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal" onclick="stopItemCameraScanner()">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Media Print Style for Barcode Labels -->
+<style id="barcodePrintStyle">
+    @@media screen {
+        #printableBarcodeArea {
+            display: none !important;
+        }
+    }
+    @@media print {
+        #printableBarcodeArea {
+            display: block !important;
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+        }
+        .barcode-print-grid-thermal {
+            display: block !important;
+        }
+        .barcode-print-grid-thermal .barcode-sticker-card {
+            page-break-after: always;
+            break-after: page;
+            width: 50mm;
+            height: 30mm;
+            padding: 2mm;
+            margin: 0 auto;
+            text-align: center;
+            box-sizing: border-box;
+            border: 1px solid #ddd;
+        }
+        .barcode-print-grid-a4-3col {
+            display: grid !important;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 3mm;
+            padding: 5mm;
+        }
+        .barcode-print-grid-a4-3col .barcode-sticker-card {
+            border: 1px dashed #ccc;
+            padding: 3mm;
+            text-align: center;
+            page-break-inside: avoid;
+            break-inside: avoid;
+            box-sizing: border-box;
+        }
+        .barcode-print-grid-a4-2col {
+            display: grid !important;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 4mm;
+            padding: 5mm;
+        }
+        .barcode-print-grid-a4-2col .barcode-sticker-card {
+            border: 1px dashed #ccc;
+            padding: 4mm;
+            text-align: center;
+            page-break-inside: avoid;
+            break-inside: avoid;
+            box-sizing: border-box;
+        }
+    }
+</style>
+
+@section Scripts {
+    <!-- JsBarcode Library for Code128 generation (Local Offline) -->
+    <script src="~/js/jsbarcode.all.min.js"></script>
+    <script src="/lib/html2pdf.bundle.min.js"></script>
+
+    <script>
+        let itemScannerObj = null;
+        let activeBarcodeTargetInputId = 'addBarcodeField';
+
+        function toggleSelectAllItems(master) {
+            let checkboxes = document.querySelectorAll('.item-checkbox');
+            checkboxes.forEach(cb => {
+                let tr = cb.closest('tr');
+                if (tr && tr.style.display !== 'none') {
+                    cb.checked = master.checked;
+                }
+            });
+        }
+
+        function getSelectedItemsData() {
+            let selected = [];
+            let checkboxes = document.querySelectorAll('.item-checkbox:checked');
+            checkboxes.forEach(cb => {
+                selected.push({
+                    id: cb.getAttribute('data-id'),
+                    name: cb.getAttribute('data-name') || 'Item Tanpa Nama',
+                    sku: cb.getAttribute('data-sku') || '',
+                    barcode: cb.getAttribute('data-barcode') || '',
+                    price: parseFloat(cb.getAttribute('data-price') || '0')
+                });
+            });
+            return selected;
+        }
+
+        function openPrintBarcodeModal() {
+            let selected = getSelectedItemsData();
+            if (selected.length === 0) {
+                alert("Pilih minimal 1 barang dengan mencentang kotak pada tabel inventaris untuk mencetak barcode.");
+                return;
+            }
+
+            let modalElOpen = document.getElementById('printBarcodeModal');
+            let modal = bootstrap.Modal.getInstance(modalElOpen) || new bootstrap.Modal(modalElOpen);
+            modal.show();
+            renderBarcodePreview();
+        }
+
+        function renderBarcodePreview() {
+            let selected = getSelectedItemsData();
+            let qtyPerItem = parseInt(document.getElementById('barcodeQtyPerItem').value) || 1;
+            let layout = document.getElementById('barcodeLayoutSelect').value;
+            let showName = document.getElementById('showItemNameCheck').checked;
+            let showPrice = document.getElementById('showPriceCheck').checked;
+            let showCode = document.getElementById('showCodeCheck').checked;
+
+            let container = document.getElementById('barcodePreviewContainer');
+            container.innerHTML = '';
+
+            let totalStickers = selected.length * qtyPerItem;
+            document.getElementById('totalBarcodeCount').innerText = totalStickers;
+
+            let gridClass = 'd-flex flex-wrap gap-3 justify-content-start';
+            if (layout === 'a4-3col') {
+                gridClass = 'row row-cols-3 g-2';
+            } else if (layout === 'a4-2col') {
+                gridClass = 'row row-cols-2 g-2';
+            }
+
+            let wrapper = document.createElement('div');
+            wrapper.className = gridClass;
+
+            selected.forEach(item => {
+                let codeToUse = (item.barcode && item.barcode.trim() !== '') ? item.barcode.trim() : (item.sku && item.sku.trim() !== '' ? item.sku.trim() : 'NO-CODE');
+
+                for (let i = 0; i < qtyPerItem; i++) {
+                    let col = document.createElement('div');
+                    if (layout === 'a4-3col' || layout === 'a4-2col') {
+                        col.className = 'col';
+                    } else {
+                        col.style.width = '190px';
+                    }
+
+                    let card = document.createElement('div');
+                    card.className = 'p-2 border rounded text-center bg-white shadow-sm h-100 d-flex flex-column align-items-center justify-content-center';
+                    card.style.fontSize = '0.75rem';
+
+                    if (showName) {
+                        let nameDiv = document.createElement('div');
+                        nameDiv.className = 'fw-bold text-truncate w-100 mb-1';
+                        nameDiv.style.cssText = 'font-size: 0.72rem; color: #1E293B;';
+                        nameDiv.title = item.name;
+                        nameDiv.innerText = item.name;
+                        card.appendChild(nameDiv);
+                    }
+
+                    let svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                    svgEl.style.cssText = 'max-width: 100%; height: auto;';
+                    card.appendChild(svgEl);
+
+                    if (showPrice) {
+                        let priceDiv = document.createElement('div');
+                        priceDiv.className = 'fw-bold mt-1';
+                        priceDiv.style.cssText = 'font-size: 0.75rem; color: #4F46E5;';
+                        priceDiv.innerText = 'Rp ' + item.price.toLocaleString('id-ID');
+                        card.appendChild(priceDiv);
+                    }
+
+                    col.appendChild(card);
+                    wrapper.appendChild(col);
+
+                    try {
+                        JsBarcode(svgEl, codeToUse, {
+                            format: "CODE128",
+                            width: 1.4,
+                            height: 38,
+                            fontSize: 11,
+                            displayValue: showCode,
+                            margin: 2
+                        });
+                    } catch (e) {
+                        console.error("JsBarcode preview error:", e);
+                    }
+                }
+            });
+
+            container.appendChild(wrapper);
+        }
+
+        function printBarcodeStickers() {
+            let selected = getSelectedItemsData();
+            if (selected.length === 0) return;
+
+            let qtyPerItem = parseInt(document.getElementById('barcodeQtyPerItem').value) || 1;
+            let layout = document.getElementById('barcodeLayoutSelect').value;
+            let showName = document.getElementById('showItemNameCheck').checked;
+            let showPrice = document.getElementById('showPriceCheck').checked;
+            let showCode = document.getElementById('showCodeCheck').checked;
+
+            let modalEl = document.getElementById('printBarcodeModal');
+
+            const doRenderAndPrint = () => {
+                let printArea = document.getElementById('printableBarcodeArea');
+                if (printArea) {
+                    printArea.innerHTML = '';
+                    printArea.classList.remove('d-none');
+                }
+
+                let gridClass = 'barcode-print-grid-thermal';
+                if (layout === 'a4-3col') gridClass = 'barcode-print-grid-a4-3col';
+                if (layout === 'a4-2col') gridClass = 'barcode-print-grid-a4-2col';
+
+                let gridDiv = document.createElement('div');
+                gridDiv.className = gridClass;
+
+                selected.forEach(item => {
+                    let codeToUse = (item.barcode && item.barcode.trim() !== '') ? item.barcode.trim() : (item.sku && item.sku.trim() !== '' ? item.sku.trim() : 'NO-CODE');
+
+                    for (let i = 0; i < qtyPerItem; i++) {
+                        let card = document.createElement('div');
+                        card.className = 'barcode-sticker-card';
+
+                        if (showName) {
+                            let nameDiv = document.createElement('div');
+                            nameDiv.style.cssText = 'font-weight: bold; font-size: 10px; margin-bottom: 2px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: sans-serif;';
+                            nameDiv.innerText = item.name;
+                            card.appendChild(nameDiv);
+                        }
+
+                        let svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                        svgEl.style.cssText = 'max-width: 100%; height: auto; display: block; margin: 0 auto;';
+                        card.appendChild(svgEl);
+
+                        if (showPrice) {
+                            let priceDiv = document.createElement('div');
+                            priceDiv.style.cssText = 'font-weight: bold; font-size: 11px; margin-top: 2px; font-family: sans-serif;';
+                            priceDiv.innerText = 'Rp ' + item.price.toLocaleString('id-ID');
+                            card.appendChild(priceDiv);
+                        }
+
+                        gridDiv.appendChild(card);
+
+                        try {
+                            JsBarcode(svgEl, codeToUse, {
+                                format: "CODE128",
+                                width: 1.4,
+                                height: 38,
+                                fontSize: 10,
+                                displayValue: showCode,
+                                margin: 2
+                            });
+                        } catch (e) {
+                            console.error("JsBarcode print error:", e);
+                        }
+                    }
+                });
+
+                if (printArea) {
+                    printArea.appendChild(gridDiv);
+                }
+
+                if (layout.startsWith('a4')) {
+                    // A4 layout: use window.open() for clean, isolated printing without warning banner
+                    setTimeout(() => {
+                        let htmlContent = printArea ? printArea.innerHTML : '';
+                        let printWin = window.open('', '', 'width=950,height=800');
+                        if (!printWin) {
+                            alert('Jendela cetak terblokir oleh browser!');
+                            resetPrintableBarcodeArea();
+                            return;
+                        }
+                        let a4GridCss = '';
+                        if (layout === 'a4-3col') {
+                            a4GridCss = `.barcode-print-grid-a4-3col { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 3mm; padding: 0; }
+                            .barcode-print-grid-a4-3col .barcode-sticker-card { border: 1px dashed #cbd5e1; padding: 2.5mm; text-align: center; page-break-inside: avoid !important; break-inside: avoid !important; box-sizing: border-box; background: #fff; overflow: hidden !important; }`;
+                        } else {
+                            a4GridCss = `.barcode-print-grid-a4-2col { display: grid !important; grid-template-columns: repeat(2, 1fr); gap: 4mm; padding: 0; }
+                            .barcode-print-grid-a4-2col .barcode-sticker-card { border: 1px dashed #cbd5e1; padding: 3.5mm; text-align: center; page-break-inside: avoid !important; break-inside: avoid !important; box-sizing: border-box; background: #fff; overflow: hidden !important; }`;
+                        }
+                        printWin.document.write(`<!DOCTYPE html><html><head><title>Barcode Label A4 - Gaya Cell</title>
+                        <style>
+                            @@page {
+                                size: A4 portrait;
+                                margin: 10mm;
+                            }
+                            @@media print {
+                                .no-print { display: none !important; }
+                                html, body {
+                                    width: 100% !important;
+                                    min-width: 0 !important;
+                                    max-width: 100% !important;
+                                    height: auto !important;
+                                    margin: 0 !important;
+                                    padding: 0 !important;
+                                    background: #fff !important;
+                                    -webkit-print-color-adjust: exact !important;
+                                    print-color-adjust: exact !important;
+                                }
+                                .barcode-container-a4 {
+                                    width: 100% !important;
+                                    max-width: 210mm !important;
+                                    margin: 0 auto !important;
+                                    padding: 0 !important;
+                                    box-shadow: none !important;
+                                    border: none !important;
+                                    page-break-after: avoid !important;
+                                    page-break-inside: avoid !important;
+                                    break-inside: avoid !important;
+                                }
+                            }
+                            @@media screen {
+                                html, body {
+                                    margin: 0; padding: 24px 16px;
+                                    background: #525659; color: #000;
+                                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                                    font-size: 12px;
+                                    display: flex; justify-content: center;
+                                }
+                                .barcode-container-a4 {
+                                    width: 210mm !important;
+                                    min-height: 297mm !important;
+                                    max-width: 100% !important;
+                                    margin: 0 auto !important;
+                                    background: #fff !important;
+                                    padding: 10mm 12mm !important;
+                                    border-radius: 2px !important;
+                                    box-shadow: 0 6px 25px rgba(0,0,0,0.45) !important;
+                                    box-sizing: border-box !important;
+                                }
+                            }
+                            *, *::before, *::after { box-sizing: border-box; }
+                            svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+                            ${a4GridCss}
+                        </style></head><body>
+                        <div class="barcode-container-a4" id="barcodeSheetDoc">${htmlContent}</div>
+                        <script>
+                            window.onload = function() {
+                                setTimeout(function() {
+                                    window.print();
+                                }, 350);
+                            };
+                        <\/script>
+                        </body></html>`);
+                        printWin.document.close();
+                        resetPrintableBarcodeArea();
+                    }, 100);
+                } else {
+                    // Thermal layout: use window.print() on main page
+                    printArea.classList.add('print-mode-thermal');
+                    setTimeout(() => {
+                        window.print();
+                        resetPrintableBarcodeArea();
+                    }, 100);
+                }
+            };
+
+            let alreadyRan = false;
+            const runOnce = () => {
+                if (alreadyRan) return;
+                alreadyRan = true;
+                // Bersihkan sisa backdrop modal yang mungkin nyangkut (kalau ada instance Modal duplikat sebelumnya)
+                document.querySelectorAll('.modal-backdrop').forEach(bd => bd.remove());
+                document.body.classList.remove('modal-open');
+                document.body.style.removeProperty('padding-right');
+                document.body.style.removeProperty('overflow');
+                doRenderAndPrint();
+            };
+
+            if (modalEl && modalEl.classList.contains('show')) {
+                // Tunggu event resmi modal tertutup...
+                modalEl.addEventListener('hidden.bs.modal', runOnce, { once: true });
+                // ...TAPI kalau event itu ternyata tidak pernah terpicu (macet), paksa lanjut setelah 800ms.
+                // Ini mencegah proses cetak stuck selamanya menunggu event yang tidak pernah datang.
+                setTimeout(runOnce, 800);
+
+                let modalInstance = bootstrap.Modal.getInstance(modalEl);
+                if (modalInstance) {
+                    modalInstance.hide();
+                } else {
+                    let bsModal = new bootstrap.Modal(modalEl);
+                    bsModal.hide();
+                }
+            } else {
+                runOnce();
+            }
+        }
+
+        function downloadBarcodePdfFromModal() {
+            let selected = getSelectedItemsData();
+            if (selected.length === 0) {
+                alert('Pilih setidaknya satu barang untuk membuat barcode!');
+                return;
+            }
+
+            let qtyPerItem = parseInt(document.getElementById('barcodeQtyPerItem').value) || 1;
+            let layout = document.getElementById('barcodeLayoutSelect').value;
+            let showName = document.getElementById('showItemNameCheck').checked;
+            let showPrice = document.getElementById('showPriceCheck').checked;
+            let showCode = document.getElementById('showCodeCheck').checked;
+
+            let pdfContainer = document.createElement('div');
+            pdfContainer.style.cssText = 'width: 210mm; padding: 10mm; background: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
+
+            let gridClass = (layout === 'a4-2col') ? 'barcode-print-grid-a4-2col' : 'barcode-print-grid-a4-3col';
+            let gridDiv = document.createElement('div');
+            gridDiv.className = gridClass;
+            if (layout === 'a4-2col') {
+                gridDiv.style.cssText = 'display: grid; grid-template-columns: repeat(2, 1fr); gap: 4mm;';
+            } else {
+                gridDiv.style.cssText = 'display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm;';
+            }
+
+            selected.forEach(item => {
+                let codeToUse = (item.barcode && item.barcode.trim() !== '') ? item.barcode.trim() : (item.sku && item.sku.trim() !== '' ? item.sku.trim() : 'NO-CODE');
+
+                for (let i = 0; i < qtyPerItem; i++) {
+                    let card = document.createElement('div');
+                    card.style.cssText = 'border: 1px dashed #cbd5e1; padding: 3mm; text-align: center; box-sizing: border-box; background: #fff; page-break-inside: avoid !important; break-inside: avoid !important; overflow: hidden !important;';
+
+                    if (showName) {
+                        let nameDiv = document.createElement('div');
+                        nameDiv.style.cssText = 'font-weight: bold; font-size: 10px; margin-bottom: 2px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: sans-serif;';
+                        nameDiv.innerText = item.name;
+                        card.appendChild(nameDiv);
+                    }
+
+                    let svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                    svgEl.style.cssText = 'max-width: 100%; height: auto; display: block; margin: 0 auto;';
+                    card.appendChild(svgEl);
+
+                    if (showPrice) {
+                        let priceDiv = document.createElement('div');
+                        priceDiv.style.cssText = 'font-weight: bold; font-size: 11px; margin-top: 2px; font-family: sans-serif;';
+                        priceDiv.innerText = 'Rp ' + item.price.toLocaleString('id-ID');
+                        card.appendChild(priceDiv);
+                    }
+
+                    gridDiv.appendChild(card);
+
+                    try {
+                        JsBarcode(svgEl, codeToUse, {
+                            format: "CODE128",
+                            width: 1.4,
+                            height: 38,
+                            fontSize: 10,
+                            displayValue: showCode,
+                            margin: 2
+                        });
+                    } catch (e) {
+                        console.error("JsBarcode error:", e);
+                    }
+                }
+            });
+
+            pdfContainer.appendChild(gridDiv);
+            document.body.appendChild(pdfContainer);
+
+            let opt = {
+                margin: [8, 10, 8, 10],
+                filename: 'Stiker_Barcode_GayaCell_' + Date.now() + '.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, logging: false },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            if (typeof html2pdf !== 'undefined') {
+                html2pdf().set(opt).from(pdfContainer).save().then(function() {
+                    pdfContainer.remove();
+                }).catch(function(err) {
+                    console.error("html2pdf error:", err);
+                    pdfContainer.remove();
+                });
+            } else {
+                pdfContainer.remove();
+                alert('Library PDF sedang dimuat, silakan coba sesaat lagi.');
+            }
+        }
+
+        function resetPrintableBarcodeArea() {
+            let printArea = document.getElementById('printableBarcodeArea');
+            if (printArea) {
+                printArea.classList.add('d-none');
+                printArea.classList.remove('print-mode-a4', 'print-mode-thermal');
+                printArea.innerHTML = '';
+            }
+            document.body.classList.remove('print-a4-active');
+        }
+
+        window.addEventListener('afterprint', resetPrintableBarcodeArea);
+
+        document.addEventListener('DOMContentLoaded', function () {
+            let printModalEl = document.getElementById('printBarcodeModal');
+            if (printModalEl) {
+                printModalEl.addEventListener('hidden.bs.modal', resetPrintableBarcodeArea);
+            }
+        });
+
+        function openItemCameraScanner(targetInputId) {
+            activeBarcodeTargetInputId = targetInputId || 'addBarcodeField';
+            var modal = new bootstrap.Modal(document.getElementById('itemCameraModal'));
+            modal.show();
+
+            let statusEl = document.getElementById('itemCameraStatusText');
+            statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Meminta izin kamera...';
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusEl.innerHTML = `<span class="text-warning"><i class="fa-solid fa-circle-info"></i> Akses video live memerlukan HTTPS / Localhost.<br><small class="text-dark fw-bold">Gunakan tombol "Ambil Foto / Pilih Barcode" di bawah ini untuk scan via HP.</small></span>`;
+                return;
+            }
+
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } })
+                .then(stream => {
+                    stream.getTracks().forEach(track => track.stop());
+                    statusEl.innerText = "Kamera terhubung. Arahkan ke barcode...";
+
+                    if (!itemScannerObj) {
+                        itemScannerObj = new Html5Qrcode("itemCameraScannerContainer");
+                    }
+
+                    const onScanSuccess = (decodedText, decodedResult) => {
+                        statusEl.innerText = `Terdeteksi: ${decodedText}`;
+                        stopItemCameraScanner();
+                        var modalObj = bootstrap.Modal.getInstance(document.getElementById('itemCameraModal'));
+                        if (modalObj) modalObj.hide();
+
+                        let targetInput = document.getElementById(activeBarcodeTargetInputId);
+                        if (targetInput) {
+                            targetInput.value = decodedText;
+                            targetInput.focus();
+                        }
+                    };
+
+                    const scanConfig = { fps: 10, qrbox: { width: 250, height: 150 } };
+
+                    itemScannerObj.start({ facingMode: "environment" }, scanConfig, onScanSuccess, () => {})
+                        .catch(err => {
+                            Html5Qrcode.getCameras().then(cameras => {
+                                if (cameras && cameras.length > 0) {
+                                    let camId = cameras[0].id;
+                                    for (let c of cameras) {
+                                        if (c.label.toLowerCase().includes('back') || c.label.toLowerCase().includes('rear')) {
+                                            camId = c.id;
+                                            break;
+                                        }
+                                    }
+                                    itemScannerObj.start(camId, scanConfig, onScanSuccess, () => {});
+                                } else {
+                                    statusEl.innerText = "Tidak ada kamera yang tersedia.";
+                                }
+                            }).catch(e => {
+                                statusEl.innerText = "Gagal mengaktifkan kamera: " + e;
+                            });
+                        });
+                })
+                .catch(err => {
+                    console.error("Camera access error:", err);
+                    statusEl.innerHTML = `<span class="text-warning"><i class="fa-solid fa-circle-info"></i> Akses live ditolak. Gunakan tombol foto di bawah.</span>`;
+                });
+        }
+
+        function scanItemBarcodeFileFromInput(fileInput) {
+            if (!fileInput.files || fileInput.files.length === 0) return;
+            const file = fileInput.files[0];
+            let statusEl = document.getElementById('itemCameraStatusText');
+            statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Membaca foto barcode...';
+
+            if (!itemScannerObj) {
+                itemScannerObj = new Html5Qrcode("itemCameraScannerContainer");
+            }
+
+            itemScannerObj.scanFile(file, true)
+                .then(decodedText => {
+                    statusEl.innerText = `Terdeteksi: ${decodedText}`;
+                    stopItemCameraScanner();
+                    var modalObj = bootstrap.Modal.getInstance(document.getElementById('itemCameraModal'));
+                    if (modalObj) modalObj.hide();
+
+                    let targetInput = document.getElementById(activeBarcodeTargetInputId);
+                    if (targetInput) {
+                        targetInput.value = decodedText;
+                        targetInput.focus();
+                    }
+                })
+                .catch(err => {
+                    console.error("Error scanning file:", err);
+                    statusEl.innerHTML = `<span class="text-danger"><i class="fa-solid fa-triangle-exclamation"></i> Barcode tidak terdeteksi dari foto.<br><small class="text-muted">Pastikan foto barcode dekat, jelas, dan terang.</small></span>`;
+                });
+        }
+
+        function stopItemCameraScanner() {
+            if (itemScannerObj) {
+                try {
+                    if (itemScannerObj.isScanning) {
+                        itemScannerObj.stop().catch(err => console.error(err));
+                    }
+                } catch (e) {
+                    console.error("Error stopping scanner:", e);
+                }
+            }
+        }
+
+        function openEditModal(item) {
+            document.getElementById('editItemID').value = item.ItemID;
+            document.getElementById('editSKU').value = item.SKU || '';
+            document.getElementById('editBarcode').value = item.Barcode || '';
+            document.getElementById('editItemName').value = item.ItemName || '';
+            document.getElementById('editCategory').value = item.Category || 'Aksesoris HP';
+            document.getElementById('editBrand').value = item.Brand || '';
+            document.getElementById('editPriceBuy').value = item.PriceBuy || 0;
+            document.getElementById('editPriceSell').value = item.PriceSell || 0;
+            document.getElementById('editStockAvailable').value = item.StockAvailable || 0;
+            document.getElementById('editMinStock').value = item.MinStock || 5;
+            document.getElementById('editStatus').value = item.Status || 'Aktif';
+            document.getElementById('editPhotoPath').value = item.PhotoPath || '';
+
+            var editModal = new bootstrap.Modal(document.getElementById('editItemModal'));
+            editModal.show();
+        }
+
+        function confirmDeleteItem(id, name) {
+            document.getElementById('deleteItemID').value = id;
+            document.getElementById('deleteItemNameDisplay').innerText = name;
+            var delModal = new bootstrap.Modal(document.getElementById('deleteItemModal'));
+            delModal.show();
+        }
+
+        function fillOpnamePhysicalQty(selectEl) {
+            let opt = selectEl.selectedOptions[0];
+            let qtyInput = document.querySelector('#opnameModal input[name="PhysicalQty"]');
+            if (opt && qtyInput) qtyInput.value = opt.dataset.stock ?? 0;
+        }
+
+        function openOpnameSingleModal(itemId, currentStock) {
+            let selectEl = document.querySelector('#opnameModal select[name="ItemID"]');
+            if (selectEl) selectEl.value = itemId;
+
+            let qtyInput = document.querySelector('#opnameModal input[name="PhysicalQty"]');
+            if (qtyInput) qtyInput.value = currentStock;
+
+            var opnameModal = new bootstrap.Modal(document.getElementById('opnameModal'));
+            opnameModal.show();
+        }
+
+        function generateAutoSku() {
+            let prefix = "ACC-" + Date.now().toString().slice(-6);
+            document.getElementById('addSkuField').value = prefix;
+        }
+
+        function generateAutoBarcode() {
+            let rand = "899" + Math.floor(100000000 + Math.random() * 900000000);
+            document.getElementById('addBarcodeField').value = rand;
+        }
+
+        // =======================================================
+        // SCANNER BARCODE IWARE / SCANNER 997 PADA TAMBAH & EDIT BARANG
+        // =======================================================
+        function playItemBeepSound() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1760, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } catch (e) {}
+        }
+
+        // Mencegah form tersubmit otomatis saat scanner Iware 997 mengirim Enter setelah tembak barcode
+        ['addBarcodeField', 'editBarcode'].forEach(id => {
+            let el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault(); // Jangan submit form dulu
+                        playItemBeepSound();
+                        if (id === 'addBarcodeField') {
+                            document.querySelector('#addItemModal input[name="ItemName"]')?.focus();
+                        } else {
+                            document.getElementById('editItemName')?.focus();
+                        }
+                    }
+                });
+            }
+        });
+
+        // Global Scanner listener saat modal Tambah/Edit Item terbuka
+        let itemScannerBuffer = '';
+        let itemLastKeyTime = 0;
+
+        document.addEventListener('keydown', function (e) {
+            let addItemModal = document.getElementById('addItemModal');
+            let isAddOpen = addItemModal && addItemModal.classList.contains('show');
+            let editItemModal = document.getElementById('editItemModal');
+            let isEditOpen = editItemModal && editItemModal.classList.contains('show');
+
+            if (!isAddOpen && !isEditOpen) return;
+
+            let activeTag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toUpperCase() : '';
+            let activeId = document.activeElement ? document.activeElement.id : '';
+
+            // Jika kasir sedang mengetik di input lain (nama item, harga, dll), jangan intersep ketikan manual
+            if ((activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') && 
+                activeId !== 'addBarcodeField' && activeId !== 'editBarcode') {
+                return;
+            }
+
+            let now = Date.now();
+            let interval = now - itemLastKeyTime;
+            itemLastKeyTime = now;
+
+            if (e.key === 'Enter') {
+                if (itemScannerBuffer.length >= 3) {
+                    e.preventDefault();
+                    let code = itemScannerBuffer.trim();
+                    itemScannerBuffer = '';
+                    playItemBeepSound();
+                    if (isAddOpen) {
+                        let bField = document.getElementById('addBarcodeField');
+                        if (bField) bField.value = code;
+                        document.querySelector('#addItemModal input[name="ItemName"]')?.focus();
+                    } else if (isEditOpen) {
+                        let eField = document.getElementById('editBarcode');
+                        if (eField) eField.value = code;
+                        document.getElementById('editItemName')?.focus();
+                    }
+                    return;
+                }
+                itemScannerBuffer = '';
+            } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                if (interval > 80 && itemScannerBuffer.length > 0) {
+                    itemScannerBuffer = '';
+                }
+                itemScannerBuffer += e.key;
+            }
+        });
+
+        // Live Search Realtime Filtering with Debounce (250ms)
+        let searchDebounceTimer = null;
+        const itemSearchInput = document.getElementById('itemSearchInput');
+        if (itemSearchInput) {
+            itemSearchInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                }
+            });
+
+            itemSearchInput.addEventListener('input', function () {
+                let query = (this.value || '').toLowerCase().trim();
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(function () {
+                    let words = query.split(/\s+/).filter(Boolean);
+                    let rows = document.querySelectorAll('#inventoryTable tbody tr');
+                    rows.forEach(tr => {
+                        let searchData = (tr.getAttribute('data-search') || tr.innerText || '').toLowerCase();
+                        if (words.length === 0 || words.every(w => searchData.includes(w))) {
+                            tr.style.display = '';
+                        } else {
+                            tr.style.display = 'none';
+                        }
+                    });
+                }, 250);
+            });
+        }
+    </script>
+}

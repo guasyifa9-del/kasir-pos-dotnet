@@ -1,0 +1,281 @@
+@model KasirApp.Business.DTOs.DashboardSummaryDto
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<style>
+    .greeting-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-xl);
+        padding: 1.5rem 2rem;
+        margin-bottom: 1.5rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .greeting-card h3 {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin: 0 0 4px 0;
+    }
+
+    .greeting-card p {
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        margin: 0;
+    }
+
+    .status-chip {
+        background: #F0FDF4;
+        color: #15803D;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 6px 14px;
+        border-radius: var(--radius-sm);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .status-chip .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #16A34A;
+    }
+</style>
+
+<!-- Greeting Header -->
+@{
+    int dHour = DateTime.Now.Hour;
+    bool isDShift1 = (dHour >= 7 && dHour < 12);
+    bool isDShift2 = (dHour >= 12 && dHour < 18);
+    string dShiftTitle = isDShift1 ? "Shift Pagi" : (isDShift2 ? "Shift Siang" : "Luar Jam Shift");
+    string dShiftHours = isDShift1 ? "07:00 - 12:00" : (isDShift2 ? "12:00 - 18:00" : "18:00 - 07:00");
+    string dShiftDot = isDShift1 ? "#16A34A" : (isDShift2 ? "#7C3AED" : "#D97706");
+    string dShiftBg = isDShift1 ? "#F0FDF4" : (isDShift2 ? "#F5F3FF" : "#FFFBEB");
+    string dShiftColor = isDShift1 ? "#15803D" : (isDShift2 ? "#6D28D9" : "#B45309");
+}
+<div class="greeting-card">
+    <div>
+        <h3>Selamat Datang, Admin Gaya Cell</h3>
+        <p>Ringkasan performa toko hari ini — @DateTime.Now.ToString("dddd, dd MMMM yyyy", new System.Globalization.CultureInfo("id-ID"))</p>
+    </div>
+    <div class="status-chip" style="background: @dShiftBg; color: @dShiftColor;">
+        <span class="dot" style="background: @dShiftDot;"></span> Aktif: <strong>@dShiftTitle</strong> (@dShiftHours)
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-blue">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Omset Hari Ini</div>
+                    <div class="stat-value">@FormatUtil.ToRupiah(Model.TotalPenjualanHariIni)</div>
+                </div>
+                <div class="stat-icon" style="background: #EFF6FF; color: #3B82F6;">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-purple">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Total Transaksi</div>
+                    <div class="stat-value">@Model.TotalTransaksiHariIni</div>
+                </div>
+                <div class="stat-icon" style="background: #F5F3FF; color: #8B5CF6;">
+                    <i class="fa-solid fa-receipt"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-green">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Estimasi Laba</div>
+                    <div class="stat-value">@FormatUtil.ToRupiah((decimal)((double)Model.TotalPenjualanHariIni * 0.35))</div>
+                </div>
+                <div class="stat-icon" style="background: #F0FDF4; color: #10B981;">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-red" style="cursor: pointer;" onclick="location.href='@Url.Action("Index", "Item", new { stockStatus = "Kritis" })'" title="Klik untuk lihat daftar barang stok kritis">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Stok Kritis / Menipis</div>
+                    <div class="stat-value" style="color: #DC2626;">@Model.TotalItemStokKritis <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 400;">item</span></div>
+                </div>
+                <div class="stat-icon" style="background: #FEF2F2; color: #EF4444;">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts & Activity -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="card-custom p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h6 class="fw-semibold m-0" style="font-size: 0.9rem;">Tren Penjualan Minggu Ini</h6>
+                    <small class="text-muted" style="font-size: 0.75rem;">Data penjualan 7 hari terakhir</small>
+                </div>
+            </div>
+            <div id="salesChart" style="min-height: 280px;"></div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card-custom p-4 h-100">
+            <h6 class="fw-semibold mb-3" style="font-size: 0.9rem;">
+                <i class="fa-solid fa-triangle-exclamation me-2" style="color: #F59E0B;"></i>Stok Perlu Reorder
+            </h6>
+            @if (Model.LowStockItems.Any())
+            {
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var item in Model.LowStockItems.Take(5))
+                    {
+                        <div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="border-color: var(--border-light) !important;">
+                            <div>
+                                <div class="fw-semibold" style="font-size: 0.82rem;">@item.ItemName</div>
+                                <small class="text-muted" style="font-size: 0.72rem;">SKU: @item.SKU · Min: @item.MinStock</small>
+                            </div>
+                            <span class="badge-soft-danger">Sisa: @item.StockAvailable</span>
+                        </div>
+                    }
+                </div>
+                <div class="mt-3 text-end">
+                    <a asp-controller="Item" asp-action="Index" class="btn-pro btn-pro-outline" style="font-size: 0.78rem;">
+                        Lihat Semua <i class="fa-solid fa-arrow-right ms-1"></i>
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div class="text-center text-muted py-4">
+                    <i class="fa-solid fa-circle-check fs-2 d-block mb-2" style="color: #10B981;"></i>
+                    <span style="font-size: 0.82rem;">Semua stok dalam kondisi baik</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Recent Sales Table -->
+<div class="card-custom p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h6 class="fw-semibold m-0" style="font-size: 0.9rem;">Transaksi Terakhir</h6>
+            <small class="text-muted" style="font-size: 0.75rem;">Penjualan terbaru hari ini</small>
+        </div>
+        <a asp-controller="Kasir" asp-action="Index" class="btn-pro btn-pro-primary">
+            <i class="fa-solid fa-plus"></i> Transaksi Baru
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-pro align-middle">
+            <thead>
+                <tr>
+                    <th>No Nota</th>
+                    <th>Waktu</th>
+                    <th>Pelanggan</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sale in Model.RecentSales)
+                {
+                    <tr>
+                        <td class="fw-semibold" style="color: var(--color-primary);">@sale.NoNota</td>
+                        <td>@FormatUtil.ToDisplayDate(sale.Tanggal)</td>
+                        <td>@sale.CustomerName</td>
+                        <td class="fw-semibold">@FormatUtil.ToRupiah(sale.Total)</td>
+                        <td><span class="badge-soft-success">@sale.Status</span></td>
+                        <td>
+                            <a asp-controller="Penjualan" asp-action="Detail" asp-route-noNota="@sale.NoNota" class="btn-pro btn-pro-outline" style="font-size: 0.75rem; padding: 0.3rem 0.75rem;">
+                                <i class="fa-solid fa-eye"></i> Detail
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            var options = {
+                series: [{
+                    name: 'Penjualan (Rp)',
+                    data: [1200000, 1850000, 1400000, 2100000, 1950000, 2450000, @Model.TotalPenjualanHariIni]
+                }],
+                chart: {
+                    type: 'area',
+                    height: 280,
+                    toolbar: { show: false },
+                    fontFamily: 'Inter, sans-serif',
+                },
+                colors: ['#4F46E5'],
+                fill: {
+                    type: 'gradient',
+                    gradient: {
+                        shadeIntensity: 1,
+                        opacityFrom: 0.35,
+                        opacityTo: 0.02,
+                    }
+                },
+                dataLabels: { enabled: false },
+                stroke: { curve: 'smooth', width: 2.5 },
+                grid: {
+                    borderColor: '#F1F5F9',
+                    strokeDashArray: 4,
+                },
+                xaxis: {
+                    categories: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Hari Ini'],
+                    labels: { style: { fontSize: '11px', colors: '#94A3B8' } }
+                },
+                yaxis: {
+                    labels: {
+                        style: { fontSize: '11px', colors: '#94A3B8' },
+                        formatter: function (value) {
+                            if (value >= 1000000) {
+                                return "Rp " + (value / 1000000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + " Jt";
+                            }
+                            if (value >= 1000) {
+                                return "Rp " + (value / 1000).toLocaleString('id-ID') + " Rb";
+                            }
+                            return "Rp " + Math.round(value).toLocaleString('id-ID');
+                        }
+                    }
+                },
+                tooltip: {
+                    y: {
+                        formatter: function (value) {
+                            return "Rp " + value.toLocaleString();
+                        }
+                    }
+                }
+            };
+            var chart = new ApexCharts(document.querySelector("#salesChart"), options);
+            chart.render();
+        });
+    </script>
+}

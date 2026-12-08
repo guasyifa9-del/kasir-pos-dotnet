@@ -1,0 +1,2306 @@
+@{
+    ViewData["Title"] = "Point of Sale";
+}
+
+<style>
+    .pos-container {
+        min-height: calc(100vh - 100px);
+        align-items: flex-start;
+    }
+
+    .pos-search-bar {
+        border-radius: var(--radius-lg);
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-color);
+        padding: 0 1rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: border-color var(--transition);
+    }
+
+    .pos-search-bar:focus-within {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.08);
+    }
+
+    .pos-search-bar input {
+        border: none;
+        outline: none;
+        flex: 1;
+        padding: 0.65rem 0;
+        font-size: 0.88rem;
+        background: transparent;
+    }
+
+    .pos-search-bar i {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+    }
+
+    .pos-search-bar button {
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        padding: 4px;
+    }
+
+    .pos-search-bar button:hover {
+        color: var(--color-primary);
+    }
+
+    .category-pill {
+        padding: 6px 14px;
+        border-radius: var(--radius-sm);
+        font-weight: 500;
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+        background: var(--bg-muted);
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: all var(--transition);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+    }
+
+    .category-pill:hover {
+        background: var(--color-primary-light);
+        color: var(--color-primary);
+    }
+
+    .category-pill.active {
+        background: var(--color-primary);
+        color: #FFFFFF;
+    }
+
+    .pos-container {
+        align-items: flex-start;
+    }
+
+    .catalog-scroll,
+    #itemCatalog {
+        max-height: calc(100vh - 215px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: 6px;
+        align-content: flex-start !important;
+        align-items: flex-start !important;
+    }
+
+    #itemCatalog::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    #itemCatalog::-webkit-scrollbar-track {
+        background: #F1F5F9;
+        border-radius: 6px;
+    }
+
+    #itemCatalog::-webkit-scrollbar-thumb {
+        background: #CBD5E1;
+        border-radius: 6px;
+    }
+
+    #itemCatalog::-webkit-scrollbar-thumb:hover {
+        background: #94A3B8;
+    }
+
+    .product-card {
+        background: var(--bg-card);
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--border-color);
+        padding: 0.75rem;
+        cursor: pointer;
+        transition: all var(--transition);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+
+    .product-card:hover {
+        border-color: var(--color-primary-50);
+        box-shadow: 0 2px 8px rgba(79, 70, 229, 0.08);
+    }
+
+    .product-stock-badge {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        border-radius: var(--radius-sm);
+        padding: 2px 7px;
+        font-size: 0.62rem;
+        font-weight: 600;
+        z-index: 2;
+    }
+
+    .product-img-box {
+        width: 100%;
+        height: 85px;
+        border-radius: var(--radius-md);
+        object-fit: cover;
+        margin-bottom: 0.5rem;
+        background: var(--bg-muted);
+    }
+
+    .btn-add-product {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--color-primary);
+        color: #FFFFFF;
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.7rem;
+        flex-shrink: 0;
+    }
+
+    .btn-add-product:hover {
+        background: var(--color-primary-hover);
+    }
+
+    /* Cart Sidebar (Locked / Frozen while catalog scrolls) */
+    .cart-container {
+        background: var(--bg-card);
+        border-radius: var(--radius-xl);
+        border: 1px solid var(--border-color);
+        padding: 1.25rem;
+        position: sticky;
+        top: 75px;
+        max-height: calc(100vh - 95px);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .cart-scroll {
+        max-height: calc(100vh - 460px) !important;
+        min-height: 140px;
+        overflow-y: auto;
+    }
+
+    .cart-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .cart-scroll::-webkit-scrollbar-thumb {
+        background: #CBD5E1;
+        border-radius: 4px;
+    }
+
+    .customer-card-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.65rem 0.85rem;
+        border-radius: var(--radius-md);
+        background: var(--bg-muted);
+        margin-bottom: 1rem;
+    }
+
+    .cart-item-card {
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border-light);
+        padding: 0.7rem 0.85rem;
+        margin-bottom: 0.5rem;
+        background: var(--bg-card);
+    }
+
+    .qty-input-direct {
+        width: 48px;
+        height: 26px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-color);
+        background: #FFFFFF;
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-align: center;
+        color: var(--text-primary);
+        padding: 0 2px;
+        outline: none;
+        transition: all var(--transition);
+        -moz-appearance: textfield;
+    }
+    .qty-input-direct::-webkit-outer-spin-button,
+    .qty-input-direct::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .qty-input-direct:focus {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
+        background: #FFFFFF;
+    }
+
+    .total-tagihan-card {
+        background: var(--color-primary-light);
+        border-radius: var(--radius-lg);
+        padding: 1rem 1.25rem;
+        margin-top: 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .btn-bayar-now {
+        background: var(--color-primary);
+        color: #FFFFFF !important;
+        border: none;
+        border-radius: var(--radius-md);
+        padding: 0.85rem;
+        font-size: 0.95rem;
+        font-weight: 700;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: background var(--transition);
+    }
+
+    .btn-bayar-now:hover {
+        background: var(--color-primary-hover);
+    }
+
+    /* Action Buttons in Modal */
+    .modal-footer .btn,
+    .modal-footer .btn-pro {
+        font-size: 11px !important;
+        padding: 5px 10px !important;
+        line-height: 1.2 !important;
+        font-weight: 500 !important;
+        height: auto !important;
+    }
+    .modal-footer .btn-pro i {
+        margin-right: 0 !important; /* Override the me-1 from HTML */
+    }
+</style>
+
+<div class="row g-3 pos-container">
+    <!-- Left Column: Item Search & Catalog -->
+    <div class="col-lg-7 d-flex flex-column">
+        <!-- Search Bar -->
+        <div class="pos-search-bar mb-3">
+            <i class="fa-solid fa-barcode" title="Scanner Barcode"></i>
+            <input type="text" id="barcodeSearch" placeholder="Scan barcode produk atau cari..." autofocus autocomplete="off" />
+            <button type="button" onclick="openScannerConfigModal('usb')" title="Konfigurasi & Tes Scanner USB (Alat Tembak PC)">
+                <i class="fa-solid fa-barcode text-primary" style="font-size: 0.95rem;"></i>
+            </button>
+            <button type="button" onclick="openScannerConfigModal('camera')" title="Scan Kamera (HP / Laptop)">
+                <i class="fa-solid fa-camera"></i>
+            </button>
+        </div>
+
+        <!-- Category Pills (Dinamis Sesuai Data Toko) -->
+        <div class="d-flex gap-2 mb-3 overflow-auto pb-1 align-items-center" id="categoryPills">
+            <button class="category-pill active" onclick="filterCategoryPill('Semua', this)">
+                <i class="fa-solid fa-border-all"></i> Semua
+            </button>
+            @if (ViewBag.Categories != null)
+            {
+                foreach (var cat in (IEnumerable<string>)ViewBag.Categories)
+                {
+                    var catName = cat;
+                    var catLower = catName.ToLower();
+                    var icon = "fa-tag";
+                    if (catLower.Contains("phone") || catLower.Contains("hp") || catLower.Contains("handphone")) { icon = "fa-mobile-screen"; }
+                    else if (catLower.Contains("aksesoris") || catLower.Contains("case") || catLower.Contains("charger") || catLower.Contains("kabel")) { icon = "fa-headphones"; }
+                    else if (catLower.Contains("audio") || catLower.Contains("headset") || catLower.Contains("speaker") || catLower.Contains("tws")) { icon = "fa-headphones-simple"; }
+                    else if (catLower.Contains("pulsa") || catLower.Contains("paket") || catLower.Contains("kuota") || catLower.Contains("perdana")) { icon = "fa-sim-card"; }
+                    else if (catLower.Contains("komputer") || catLower.Contains("pc") || catLower.Contains("laptop") || catLower.Contains("gaming")) { icon = "fa-desktop"; }
+                    else if (catLower.Contains("jasa") || catLower.Contains("servis") || catLower.Contains("service") || catLower.Contains("rakitan")) { icon = "fa-wrench"; }
+
+                    <button class="category-pill" onclick="filterCategoryPill('@catName', this)">
+                        <i class="fa-solid @icon"></i> @catName
+                    </button>
+                }
+            }
+
+            <button type="button" class="category-pill ms-auto" style="background: #FFFBEB; color: #B45309; border-color: #FDE68A;" onclick="openCustomServiceModal()">
+                <i class="fa-solid fa-plus"></i> Jasa / Service
+            </button>
+        </div>
+
+        <!-- Product Catalog Grid -->
+        <div class="row g-2 catalog-scroll flex-fill" id="itemCatalog">
+            @foreach (var item in (IEnumerable<KasirApp.Business.DTOs.ItemDto>)ViewBag.Items)
+            {
+                bool isService = string.Equals(item.ItemType, "Jasa", StringComparison.OrdinalIgnoreCase) || 
+                                 string.Equals(item.ItemType, "Layanan", StringComparison.OrdinalIgnoreCase) ||
+                                 !item.IsPhysicalStock;
+                bool isOutOfStock = !isService && item.StockAvailable <= 0;
+                var itemNameSafe = item.ItemName ?? "";
+                var skuSafe = item.SKU ?? "";
+                var barcodeSafe = item.Barcode ?? "";
+                var catSafe = item.Category ?? "";
+                var brandSafe = item.Brand ?? "";
+                var searchStr = $"{itemNameSafe} {skuSafe} {barcodeSafe} {catSafe} {brandSafe}".ToLower();
+
+                <div class="col-xl-3 col-md-4 col-6 item-box" data-item-id="@item.ItemID" data-category="@catSafe" data-search="@searchStr">
+                    <div class="product-card @(isOutOfStock ? "opacity-75 border-danger-subtle" : "")" id="product-card-@item.ItemID" onclick='addToCart(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(item)))'>
+                        <span class="product-stock-badge @(isService ? "badge-soft-info" : (item.StockAvailable <= 0 ? "badge-soft-danger" : (item.StockAvailable <= item.MinStock ? "badge-soft-warning" : "badge-soft-success")))" id="stock-badge-@item.ItemID">
+                            @(isService ? "Jasa" : (item.StockAvailable <= 0 ? "Habis" : (item.StockAvailable <= item.MinStock ? "Sisa: " + item.StockAvailable : "Stok: " + item.StockAvailable)))
+                        </span>
+
+                        <div>
+                            @if (!string.IsNullOrEmpty(item.PhotoPath))
+                            {
+                                <img src="@item.PhotoPath" alt="@item.ItemName" class="product-img-box" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=300&q=80';" />
+                            }
+                            else
+                            {
+                                <div class="product-img-box d-flex align-items-center justify-content-center">
+                                    <i class="fa-solid @(catSafe.Contains("Komputer", StringComparison.OrdinalIgnoreCase) ? "fa-desktop" : catSafe.Contains("Audio", StringComparison.OrdinalIgnoreCase) ? "fa-headphones" : isService ? "fa-wrench" : "fa-mobile-screen-button") fs-3" style="color: var(--text-muted);"></i>
+                                </div>
+                            }
+
+                            <h6 class="fw-semibold mb-1 text-truncate" style="font-size: 0.8rem;" title="@item.ItemName">@item.ItemName</h6>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mt-auto pt-1">
+                            <span class="fw-bold" style="font-size: 0.82rem; color: var(--color-primary);">@FormatUtil.ToRupiah(item.PriceSell)</span>
+                            <button class="btn-add-product" style="@(isOutOfStock ? "background: #94A3B8; cursor: not-allowed;" : "")" @(isOutOfStock ? "disabled" : "")>
+                                <i class="fa-solid @(isOutOfStock ? "fa-ban" : "fa-plus")"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <div id="noMatchCatalog" class="col-12 text-center py-5 d-none">
+                <i class="fa-solid fa-box-open fs-1 mb-2 d-block" style="color: var(--text-muted);"></i>
+                <h6 class="fw-semibold" style="color: var(--text-secondary);">Produk tidak ditemukan</h6>
+                <small class="text-muted">Coba kata kunci lain atau scan barcode</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Cart & Checkout -->
+    <div class="col-lg-5">
+        <div class="cart-container d-flex flex-column justify-content-between">
+            <div>
+                <!-- Customer Header -->
+                <div class="customer-card-box flex-column align-items-stretch gap-2">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; background: var(--color-primary-light); color: var(--color-primary);">
+                                <i class="fa-solid fa-user" style="font-size: 0.8rem;"></i>
+                            </div>
+                            <div>
+                                <div class="fw-semibold text-truncate" style="font-size: 0.82rem; max-width: 170px;" id="selectedCustomerDisplayName">Pelanggan Umum</div>
+                                <a href="javascript:void(0)" onclick="openCustomerSelectModal()" style="font-size: 0.72rem; color: var(--color-primary); text-decoration: none;">Pilih Pelanggan</a>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-2 py-1" onclick="openPrinterSettingsModal()" title="Pengaturan Printer Thermal (ESC/POS)" style="font-size: 0.72rem; border-radius: 6px;">
+                                <i class="fa-solid fa-print me-1 text-primary"></i> Printer
+                            </button>
+                            <button type="button" class="btn btn-link p-1" style="color: var(--text-muted);" onclick="clearCart()" title="Kosongkan Keranjang">
+                                <i class="fa-solid fa-trash-can" style="font-size: 0.8rem;"></i>
+                            </button>
+                        </div>
+                    </div>
+                    @{
+                        int kHour = DateTime.Now.Hour;
+                        bool isKShift1 = (kHour >= 7 && kHour < 12);
+                        bool isKShift2 = (kHour >= 12 && kHour < 18);
+                        string kShiftName = isKShift1 ? "Shift Pagi" : (isKShift2 ? "Shift Siang" : "Luar Shift");
+                        string kShiftHours = isKShift1 ? "07:00 - 12:00" : (isKShift2 ? "12:00 - 18:00" : "18:00 - 07:00");
+                        string kShiftBg = isKShift1 ? "#F0FDF4" : (isKShift2 ? "#F5F3FF" : "#FFFBEB");
+                        string kShiftColor = isKShift1 ? "#15803D" : (isKShift2 ? "#6D28D9" : "#B45309");
+                        string kShiftBorder = isKShift1 ? "#BBF7D0" : (isKShift2 ? "#DDD6FE" : "#FDE68A");
+                    }
+                    <div class="border-top pt-2 mt-1" style="border-color: var(--border-light) !important;">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label m-0" style="font-size: 0.7rem;"><i class="fa-solid fa-id-card me-1" style="color: var(--color-primary);"></i> Operator Kasir:</label>
+                            <span class="badge" style="background: @kShiftBg; color: @kShiftColor; border: 1px solid @kShiftBorder; font-size: 0.68rem; font-weight: 600;">
+                                <i class="fa-regular fa-clock me-1"></i>@kShiftName (@kShiftHours)
+                            </span>
+                        </div>
+                        <input type="text" id="kasirShiftOperator" class="form-control form-control-sm" style="font-size: 0.8rem;" placeholder="Nama kasir shift..." value="@(User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "Kasir")" onchange="localStorage.setItem('kasir_shift_operator', this.value)" />
+                    </div>
+                </div>
+
+                <!-- Hidden inputs -->
+                <select id="customerSelect" class="d-none">
+                    @foreach (var cust in (IEnumerable<KasirApp.Data.Entities.Customer>)ViewBag.Customers)
+                    {
+                        <option value="@cust.CustomerID">@cust.CustomerName (@cust.CustomerType)</option>
+                    }
+                </select>
+                <select id="paymentMethodSelect" class="d-none">
+                    <option value="Cash" selected>Tunai (Cash)</option>
+                    <option value="DebitCard">Kartu Debit</option>
+                    <option value="EWallet">E-Wallet / QRIS</option>
+                    <option value="BankTransfer">Transfer Bank</option>
+                </select>
+
+                <!-- Cart Items -->
+                <div id="cartItemsList" class="cart-scroll overflow-auto pe-1">
+                    <div class="text-center text-muted py-4">
+                        <i class="fa-solid fa-cart-shopping fs-3 mb-2 d-block" style="color: var(--text-muted); opacity: 0.4;"></i>
+                        <span style="font-size: 0.82rem;">Keranjang belanja kosong</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Totals -->
+            <div class="border-top pt-3" style="border-color: var(--border-light) !important;">
+                <div class="d-flex justify-content-between small mb-2" style="color: var(--text-secondary);">
+                    <span>Subtotal (<span id="cartCountLabel">0</span> item)</span>
+                    <span class="fw-semibold" style="color: var(--text-primary);" id="subtotalDisplay">Rp 0</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center small mb-3" style="color: #DC2626;">
+                    <span><i class="fa-solid fa-tag me-1"></i> Diskon</span>
+                    <div class="text-end fw-semibold">
+                        <span id="diskonDisplay">- Rp 0</span>
+                        <input type="hidden" id="inputDiscount" value="0" />
+                    </div>
+                </div>
+
+                <div class="total-tagihan-card text-center">
+                    <div style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600;">Total Tagihan</div>
+                    <div class="fw-bold" id="grandTotalDisplay" style="font-size: 1.85rem; color: var(--text-primary); letter-spacing: -0.5px;">Rp 0</div>
+                </div>
+
+                <button type="button" class="btn-bayar-now" onclick="openPaymentModal()">
+                    <i class="fa-solid fa-money-bill-wave"></i> Bayar Sekarang (F2)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Barcode Scanner Configuration & Camera Modal -->
+<div class="modal fade" id="cameraModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header pb-2">
+                <div>
+                    <h5 class="modal-title fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-barcode text-primary me-2"></i> Konfigurasi Scanner Barcode
+                    </h5>
+                    <small class="text-muted" style="font-size: 0.78rem;">Pengaturan koneksi alat tembak scanner USB (PC) & kamera</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" onclick="stopCameraScanner()"></button>
+            </div>
+
+            <div class="modal-body p-3">
+                <!-- Nav Tabs -->
+                <ul class="nav nav-pills nav-fill mb-3 p-1 rounded-3 bg-light" id="scannerNavTabs" role="tablist" style="border: 1px solid var(--border-color);">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active py-2 fw-semibold" id="tab-usb-btn" data-bs-toggle="pill" data-bs-target="#tab-usb-pane" type="button" role="tab" onclick="stopCameraScanner()">
+                            <i class="fa-solid fa-plug me-1 text-success"></i> Scanner Kabel USB (PC)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link py-2 fw-semibold" id="tab-camera-btn" data-bs-toggle="pill" data-bs-target="#tab-camera-pane" type="button" role="tab" onclick="startCameraScannerLive()">
+                            <i class="fa-solid fa-camera me-1 text-primary"></i> Kamera HP / Laptop
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Tab Contents -->
+                <div class="tab-content" id="scannerTabContent">
+                    <!-- Tab 1: Scanner Kabel USB (PC) -->
+                    <div class="tab-pane fade show active text-start" id="tab-usb-pane" role="tabpanel">
+                        <div class="d-flex align-items-center justify-content-between p-2 mb-3 rounded-2 bg-success-subtle border border-success-subtle">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-circle-check text-success fs-5"></i>
+                                <div>
+                                    <div class="fw-bold text-success" style="font-size: 0.82rem;">Scanner USB (Iware / Scanner 997) Siap Digunakan</div>
+                                    <small class="text-muted" style="font-size: 0.72rem;">Perangkat USB Plug & Play terhubung ke Windows</small>
+                                </div>
+                            </div>
+                            <span class="badge bg-success">Siap Pakai</span>
+                        </div>
+
+                        <!-- Interactive Test Area -->
+                        <div class="p-3 rounded-3 mb-3" style="background: var(--bg-muted); border: 1.5px dashed var(--border-color);">
+                            <label class="form-label fw-bold small text-dark mb-1">
+                                <i class="fa-solid fa-bullseye text-primary me-1"></i> Kotak Uji Coba Scanner USB:
+                            </label>
+                            <p class="text-muted small mb-2" style="font-size: 0.75rem;">
+                                Arahkan alat scanner kabel Anda ke barcode produk di meja, lalu tembak. Hasil bacaan akan langsung tampil di bawah:
+                            </p>
+                            <div class="input-group mb-2">
+                                <span class="input-group-text bg-white"><i class="fa-solid fa-barcode text-muted"></i></span>
+                                <input type="text" id="testScannerInput" class="form-control fw-bold" placeholder="Tembak barcode di sini untuk tes..." autocomplete="off">
+                                <button class="btn btn-outline-secondary btn-sm" type="button" onclick="clearScannerTest()">Hapus</button>
+                            </div>
+                            <div id="testScannerResult" class="p-2 rounded bg-white border small text-muted text-center" style="min-height: 40px;">
+                                <em>Belum ada scan. Silakan tembak salah satu barcode produk dengan alat scan kabel Anda.</em>
+                            </div>
+                        </div>
+
+                        <!-- Instructions / Tips -->
+                        <div class="card bg-white border p-2 rounded-2">
+                            <div class="fw-bold small text-dark mb-1"><i class="fa-solid fa-lightbulb text-warning me-1"></i> Cara Kerja & Tips di Kasir PC:</div>
+                            <ul class="mb-0 ps-3 small text-muted" style="font-size: 0.75rem; line-height: 1.4;">
+                                <li><strong>Perangkat Iware (Scanner 997)</strong>: Otomatis terbaca sebagai input keyboard cepat oleh Windows tanpa perlu install driver tambahan.</li>
+                                <li><strong>Bisa di Kasir & Tambah Barang</strong>: Alat scan Iware ini dapat Anda pakai di <em>Layar Kasir</em> untuk transaksi langsung, maupun di <em>Menu Tambah Barang</em> saat input barcode produk baru.</li>
+                                <li><strong>Scan Bebas Kapan Saja (Global Auto-Capture)</strong>: Di layar kasir, Anda bisa langsung menembak barcode produk kapan saja meskipun kursor tidak sedang di kolom pencarian.</li>
+                                <li><strong>Tekan F1</strong>: Jika kursor hilang, tombol <code>F1</code> di keyboard PC akan otomatis mengembalikan fokus ke kolom scan barcode.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Tab 2: Kamera HP / Laptop -->
+                    <div class="tab-pane fade text-center" id="tab-camera-pane" role="tabpanel">
+                        <p class="text-muted small mb-2">Arahkan webcam laptop ke barcode produk atau upload foto barcode dari HP.</p>
+                        <div id="cameraScannerContainer" style="width: 100%; min-height: 240px;" class="border rounded-3 overflow-hidden bg-black mb-3"></div>
+                        <div id="cameraStatusText" class="mb-3" style="color: var(--color-primary); font-weight: 600; font-size: 0.82rem;">Mempersiapkan Kamera...</div>
+
+                        <div class="p-2 rounded-3 text-start" style="background: var(--bg-muted); border: 1px dashed var(--border-color);">
+                            <label for="cameraFileInput" class="btn btn-pro btn-pro-primary w-100 justify-content-center py-2 cursor-pointer m-0">
+                                <i class="fa-solid fa-camera-retro me-2"></i> Ambil Foto / Pilih Barcode (Kamera HP)
+                            </label>
+                            <input type="file" id="cameraFileInput" accept="image/*" capture="environment" style="display: none;" onchange="scanBarcodeFileFromInput(this)" />
+                            <small class="d-block text-muted text-center mt-1" style="font-size: 0.72rem;">Solusi scan cepat untuk HP via akses IP Wi-Fi</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer pt-2">
+                <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal" onclick="stopCameraScanner()">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal fade" id="paymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-header-title fw-semibold" id="modalPaymentTitle"><i class="fa-solid fa-money-bill-wave me-2"></i> Pembayaran Transaksi</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-center mb-3 p-3 rounded-3" style="background: var(--bg-muted);">
+                    <small class="d-block text-uppercase fw-semibold" style="font-size: 0.7rem; color: var(--text-muted);">Total Tagihan</small>
+                    <h3 class="fw-bold m-0" style="color: var(--color-primary);" id="modalGrandTotal">Rp 0</h3>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" style="font-size: 0.82rem;"><i class="fa-solid fa-credit-card me-1" style="color: var(--color-primary);"></i> Metode Pembayaran</label>
+                    <select id="modalPaymentMethodSelect" class="form-select fw-semibold" onchange="onPaymentMethodSelectChanged(this.value)">
+                        <option value="Cash" selected>💵 Tunai (Cash)</option>
+                        <option value="CustomerCredit">📝 Cicil / Kredit Pelanggan</option>
+                        <option value="DebitCard">💳 Kartu Debit</option>
+                        <option value="EWallet">📱 QRIS / E-Wallet</option>
+                        <option value="BankTransfer">🏦 Transfer Bank</option>
+                    </select>
+                </div>
+
+                <div class="mb-3 d-none" id="creditCustomerBox">
+                    <label class="form-label fw-semibold" style="font-size: 0.82rem; color: #DC2626;"><i class="fa-solid fa-user-tag me-1"></i> Pilih Pelanggan (Wajib untuk Kredit)</label>
+                    <select id="modalCreditCustomerSelect" class="form-select" onchange="onCreditCustomerChanged(this.value)">
+                        <option value="1" disabled selected>-- Pilih Nama Pelanggan --</option>
+                        <option value="NEW_CUSTOMER" class="fw-bold text-primary">+ Tambah Pelanggan Baru...</option>
+                        @if (ViewBag.Customers != null)
+                        {
+                            foreach (var cust in (IEnumerable<KasirApp.Data.Entities.Customer>)ViewBag.Customers)
+                            {
+                                if (cust.CustomerID > 1)
+                                {
+                                    <option value="@cust.CustomerID">@cust.CustomerName (@cust.CustomerType)</option>
+                                }
+                            }
+                        }
+                    </select>
+
+                    <div id="quickCustomerFormBox" class="mt-2 p-2 border rounded-3 bg-light d-none">
+                        <div class="fw-semibold text-primary mb-2" style="font-size: 0.78rem;"><i class="fa-solid fa-user-plus me-1"></i> Quick Add Pelanggan Baru</div>
+                        <div class="mb-2">
+                            <input type="text" id="quickCustName" class="form-control form-control-sm" placeholder="Nama Pelanggan (Wajib)" autocomplete="off" />
+                        </div>
+                        <div class="mb-2">
+                            <input type="text" id="quickCustPhone" class="form-control form-control-sm" placeholder="No HP / WhatsApp (Opsional)" autocomplete="off" />
+                        </div>
+                        <div class="d-flex justify-content-end gap-1">
+                            <button type="button" class="btn btn-sm btn-light border" style="font-size: 0.72rem;" onclick="cancelQuickCustomer()">Batal</button>
+                            <button type="button" class="btn btn-sm btn-primary" style="font-size: 0.72rem;" onclick="saveQuickCustomer()">Simpan & Pilih</button>
+                        </div>
+                    </div>
+
+                    <div class="mt-2">
+                        <label class="form-label fw-semibold" style="font-size: 0.82rem;"><i class="fa-solid fa-calculator me-1"></i> Mau Dicicil Berapa Kali? (Opsional)</label>
+                        <input type="number" id="inputCicilanRencanaPOS" class="form-control" placeholder="Misal: 3 (untuk 3x cicil)" min="1" max="60" />
+                        <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Estimasi jumlah kali cicilan (misal 3x, 6x). Boleh dikosongkan.</small>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" id="labelDibayar">Uang Diterima (Rp)</label>
+                    <input type="number" id="inputDibayar" class="form-control form-control-lg fw-bold text-end" style="font-size: 1.25rem; color: #16A34A;" placeholder="0" oninput="calculateChange()" />
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 mb-3" style="background: var(--text-primary); color: #FFFFFF;">
+                    <span class="fw-semibold" style="font-size: 0.85rem;" id="labelKembalianHeader">Kembalian:</span>
+                    <h5 class="fw-bold m-0" style="color: #FBBF24;" id="lblKembalian">Rp 0</h5>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label fw-semibold" style="font-size: 0.82rem;"><i class="fa-solid fa-user-pen me-1" style="color: var(--color-primary);"></i> Nama Pelanggan (Manual / Opsional)</label>
+                    <input type="text" id="inputNamaPelangganPOS" class="form-control" placeholder="Contoh: Budi Santoso (opsional)" autocomplete="off" oninput="syncCustomerNameFromModal(this.value)" />
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label fw-semibold" style="font-size: 0.82rem;"><i class="fa-solid fa-phone me-1" style="color: var(--color-primary);"></i> Nomor HP Pelanggan (Opsional)</label>
+                    <input type="text" id="inputNoHPPOS" class="form-control" placeholder="Nomor HP Pelanggan (opsional)" autocomplete="off" />
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label fw-semibold" style="font-size: 0.82rem;"><i class="fa-solid fa-clock me-1" style="color: var(--color-primary);"></i> Estimasi Selesai (Opsional)</label>
+                    <input type="text" id="inputEstimasiSelesaiPOS" class="form-control" placeholder="Estimasi Selesai (opsional)" autocomplete="off" />
+                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Identitas ini akan dicatat pada kwitansi & antrian Jasa/Service.</small>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label">Catatan (Opsional)</label>
+                    <input type="text" id="inputKeterangan" class="form-control" placeholder="Catatan transaksi (opsional)" autocomplete="off" />
+                </div>
+            </div>
+            <div class="modal-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal" style="font-size: 0.9rem; padding: 10px 20px; font-weight: 600; min-width: 120px;">
+                    <i class="fa-solid fa-xmark me-1"></i> Batal
+                </button>
+                <button type="button" class="btn btn-primary flex-grow-1" id="btnSubmitCheckout" onclick="processCheckout()" style="font-size: 0.9rem; padding: 10px 20px; font-weight: 600;">
+                    <i class="fa-solid fa-print me-1"></i> SIMPAN & CETAK STRUK
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Receipt Modal -->
+<div class="modal fade" id="receiptModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content overflow-hidden">
+            <div class="modal-header" style="background: #F0FDF4 !important; border-bottom-color: #BBF7D0 !important;">
+                <h5 class="modal-title fw-semibold" style="color: #15803D !important;"><i class="fa-solid fa-circle-check me-2"></i> Transaksi Berhasil!</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="resetPOS()"></button>
+            </div>
+            <div class="modal-body text-center" style="background-color: var(--bg-app);" id="receiptModalContent">
+            </div>
+
+            <!-- Direct Print Notification Banner -->
+            <div id="directPrintNotification" class="px-3 pt-2 d-none"></div>
+
+            <div class="modal-footer d-flex flex-column gap-2 p-3" style="background: var(--bg-muted);">
+                <!-- Tombol Utama: Cetak Langsung ESC/POS -->
+                <div class="d-flex w-100 gap-2">
+                    <button type="button" class="btn btn-success btn-lg fw-bold flex-grow-1 d-flex align-items-center justify-content-center gap-2 shadow-sm" id="btnDirectPrint" onclick="executeDirectPrint()" style="font-size: 1rem !important; padding: 10px 16px !important;">
+                        <i class="fa-solid fa-print"></i> Cetak Struk (Enter)
+                    </button>
+                    <button type="button" class="btn btn-light border fw-semibold px-3" data-bs-dismiss="modal" onclick="resetPOS()" style="font-size: 0.85rem !important;">
+                        <i class="fa-solid fa-arrow-rotate-right me-1"></i> Baru
+                    </button>
+                </div>
+
+                <!-- Tombol Sekunder: Cadangan Cetak via Browser -->
+                <div class="d-flex w-100 justify-content-between align-items-center pt-2 border-top" style="border-color: var(--border-light) !important;">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-1">
+                            <small class="text-muted" style="font-size: 0.72rem;">Kertas:</small>
+                            <select id="thermalPaperSizeSelect" class="form-select form-select-sm" style="font-size: 0.75rem; width: auto; padding: 2px 22px 2px 8px;" onchange="localStorage.setItem('thermal_paper_size', this.value)">
+                                <option value="58mm">58mm</option>
+                                <option value="80mm">80mm</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-muted" onclick="openPrinterSettingsModal()" style="font-size: 0.72rem;" title="Pengaturan Printer">
+                            <i class="fa-solid fa-gear me-1"></i> Setting
+                        </button>
+                    </div>
+
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" id="dropdownBrowserPrint" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 0.75rem !important; padding: 4px 8px !important;">
+                            <i class="fa-solid fa-globe me-1"></i> Cetak via Browser
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="dropdownBrowserPrint">
+                            <li>
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="printReceipt('thermal')">
+                                    <i class="fa-solid fa-receipt text-primary me-2"></i> Thermal Browser (Dialog Windows)
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="printReceipt('standard')">
+                                    <i class="fa-solid fa-file-lines text-info me-2"></i> Nota Faktur A4 (Inkjet/Laser)
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="downloadReceiptPdf()">
+                                    <i class="fa-solid fa-file-pdf text-danger me-2"></i> Unduh File PDF A4
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Customer Select Modal -->
+<div class="modal fade" id="customerSelectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-2" style="background: var(--bg-muted);">
+                <h6 class="modal-title fw-bold m-0" style="font-size: 0.88rem;"><i class="fa-solid fa-user-tag me-2 text-primary"></i> Pilih Pelanggan</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" style="font-size: 0.78rem;">Kategori Pelanggan</label>
+                    <select id="modalCustTypeRadio" class="form-select form-select-sm" onchange="toggleCustomerTypeInput(this.value)">
+                        <option value="umum" selected>Pelanggan Umum (Walk-In)</option>
+                        <option value="terdaftar">Pelanggan Terdaftar</option>
+                    </select>
+                </div>
+
+                <div id="boxPelangganUmumInput" class="mb-2">
+                    <label class="form-label fw-semibold" style="font-size: 0.78rem;">Nama Pelanggan (Manual)</label>
+                    <input type="text" id="modalInputNamaPelangganManual" class="form-control form-control-sm" placeholder="Contoh: Budi Santoso (opsional)" autocomplete="off" />
+                    <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Jika kosong, otomatis tetap memakai nama default "Pelanggan Umum".</small>
+                </div>
+
+                <div id="boxPelangganTerdaftarSelect" class="mb-2 d-none">
+                    <label class="form-label fw-semibold" style="font-size: 0.78rem;">Pilih dari Database</label>
+                    <select id="modalRegisteredCustomerSelect" class="form-select form-select-sm">
+                        <option value="1" disabled selected>-- Pilih Nama Pelanggan --</option>
+                        @if (ViewBag.Customers != null)
+                        {
+                            foreach (var cust in (IEnumerable<KasirApp.Data.Entities.Customer>)ViewBag.Customers)
+                            {
+                                if (cust.CustomerID > 1)
+                                {
+                                    <option value="@cust.CustomerID" data-name="@cust.CustomerName">@cust.CustomerName (@cust.CustomerType)</option>
+                                }
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer py-2 d-flex justify-content-between" style="background: var(--bg-muted);">
+                <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal" style="font-size: 0.75rem;">Batal</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="applyCustomerSelection()" style="font-size: 0.75rem;">
+                    <i class="fa-solid fa-check me-1"></i> Terapkan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Custom Service Modal -->
+<div class="modal fade" id="customServiceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-screwdriver-wrench me-2"></i> Tambah Jasa / Service</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-3">Ketik nama jasa & biaya secara manual.</p>
+
+                <div class="mb-3">
+                    <label class="form-label">Nama Jasa / Service</label>
+                    <input type="text" id="serviceNameInput" class="form-control" placeholder="Misal: Pasang Tempered Glass iPhone 13" value="Pasang Tempered Glass" autocomplete="off" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Biaya Jasa (Rp)</label>
+                    <input type="number" id="servicePriceInput" class="form-control fw-semibold" style="color: var(--color-primary);" value="15000" min="1" step="5000" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn-pro" style="background: #F59E0B; color: #FFFFFF;" onclick="addCustomServiceToCart()">
+                    <i class="fa-solid fa-cart-plus"></i> Tambah ke Keranjang
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let cart = [];
+        let grandTotalValue = 0;
+        let html5QrcodeScanner = null;
+
+        function openCustomServiceModal() {
+            var modal = new bootstrap.Modal(document.getElementById('customServiceModal'));
+            modal.show();
+        }
+
+        function setPresetService(name, price) {
+            document.getElementById('serviceNameInput').value = name;
+            document.getElementById('servicePriceInput').value = price;
+        }
+
+        function addCustomServiceToCart() {
+            let name = document.getElementById('serviceNameInput').value.trim();
+            let price = parseFloat(document.getElementById('servicePriceInput').value || 0);
+
+            if (!name) {
+                alert('Masukkan nama Jasa/Service!');
+                return;
+            }
+            if (price <= 0) {
+                alert('Harga / Biaya Jasa wajib diisi lebih dari 0!');
+                return;
+            }
+
+            fetch('/Kasir/CreateQuickService', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name, price: price })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.success && data.item && data.item.ItemID && data.item.ItemID > 0) {
+                    addToCart(data.item);
+                    var modalEl = document.getElementById('customServiceModal');
+                    var modalObj = bootstrap.Modal.getInstance(modalEl);
+                    if (modalObj) modalObj.hide();
+                } else {
+                    alert('Gagal membuat item Jasa: ' + ((data && data.message) ? data.message : 'Data respon dari server tidak valid!'));
+                }
+            })
+            .catch(err => {
+                alert('Terjadi kesalahan jaringan/server.');
+            });
+        }
+
+        let currentSelectedCategoryPill = 'Semua';
+
+        function filterCategoryPill(catName, btnElement) {
+            currentSelectedCategoryPill = catName;
+            document.querySelectorAll('.category-pill').forEach(btn => btn.classList.remove('active'));
+            if (btnElement) btnElement.classList.add('active');
+            let bSearch = document.getElementById('barcodeSearch');
+            if (bSearch && bSearch.value) {
+                bSearch.value = '';
+            }
+            filterCatalog();
+        }
+
+        ['input', 'keyup', 'change'].forEach(evtName => {
+            let el = document.getElementById('barcodeSearch');
+            if (el) {
+                el.addEventListener(evtName, function () {
+                    filterCatalog();
+                });
+            }
+        });
+
+        // ==========================================
+        // SCANNER BARCODE (USB KABEL & GLOBAL LISTENER)
+        // ==========================================
+        function playBeepSound() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1760, audioCtx.currentTime); // 1760 Hz (A6) crisp POS beep
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } catch (e) {}
+        }
+
+        function processBarcode(query) {
+            query = (query || '').trim();
+            if (!query) return;
+
+            // Jika modal konfigurasi scanner sedang terbuka, arahkan hasil scan ke kotak tes
+            let testInput = document.getElementById('testScannerInput');
+            let isModalOpen = document.getElementById('cameraModal')?.classList.contains('show');
+            if (isModalOpen && testInput) {
+                testInput.value = query;
+                handleScannerTest(query);
+                return;
+            }
+
+            fetch(`/Kasir/SearchItem?q=${encodeURIComponent(query)}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.length > 0) {
+                        playBeepSound();
+                        addToCart(data[0]);
+                        let bSearch = document.getElementById('barcodeSearch');
+                        if (bSearch) bSearch.value = '';
+                        filterCatalog();
+                    } else {
+                        // Cek apakah ada 1 item yang sedang tampil di katalog grid hasil filter
+                        let visibleBoxes = Array.from(document.querySelectorAll('#itemCatalog .item-box')).filter(b => b.style.display !== 'none');
+                        if (visibleBoxes.length === 1) {
+                            let card = visibleBoxes[0].querySelector('.product-card');
+                            if (card) {
+                                playBeepSound();
+                                card.click();
+                                let bSearch = document.getElementById('barcodeSearch');
+                                if (bSearch) bSearch.value = '';
+                                filterCatalog();
+                                return;
+                            }
+                        }
+                        alert(`Barang/Barcode '${query}' tidak ditemukan!`);
+                    }
+                })
+                .catch(err => console.error("Error search item:", err));
+        }
+
+        document.getElementById('barcodeSearch')?.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                processBarcode(this.value);
+            }
+        });
+
+        // Global Hardware Barcode Scanner Listener (Tangkap tembakan scanner meskipun kursor tidak di kolom input)
+        let hwScannerBuffer = '';
+        let hwLastKeyTime = 0;
+
+        document.addEventListener('keydown', function (e) {
+            let activeTag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toUpperCase() : '';
+            let activeId = document.activeElement ? document.activeElement.id : '';
+
+            // Jika sedang berada di elemen input/textarea/select (termasuk kolom barcodeSearch),
+            // biarkan event input itu sendiri yang menangani agar tidak terjadi pemindaian ganda (double-scan).
+            if ((activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') && 
+                activeId !== 'testScannerInput') {
+                return;
+            }
+
+            let now = Date.now();
+            let interval = now - hwLastKeyTime;
+            hwLastKeyTime = now;
+
+            if (e.key === 'Enter') {
+                if (hwScannerBuffer.length >= 3) {
+                    e.preventDefault();
+                    let scannedCode = hwScannerBuffer.trim();
+                    hwScannerBuffer = '';
+                    processBarcode(scannedCode);
+                    return;
+                }
+                hwScannerBuffer = '';
+            } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                // Kecepatan tembak scanner kabel USB biasanya 5ms - 45ms per karakter
+                if (interval > 80 && hwScannerBuffer.length > 0) {
+                    hwScannerBuffer = ''; // Reset jika ketikan santai (ketikan tangan manusia biasa)
+                }
+                hwScannerBuffer += e.key;
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            let receiptModalEl = document.getElementById('receiptModal');
+            let isReceiptOpen = receiptModalEl && (receiptModalEl.classList.contains('show') || receiptModalEl.style.display === 'block');
+
+            if (isReceiptOpen) {
+                if (e.key === 'Enter') {
+                    // 1. Abaikan jika fokus di input/textarea/select (scanner barcode mengirim Enter)
+                    let activeTag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toUpperCase() : '';
+                    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+                        return;
+                    }
+
+                    // 2. Abaikan jika tombol sedang nonaktif atau sedang proses cetak
+                    let btn = document.getElementById('btnDirectPrint');
+                    if (btn && btn.disabled) {
+                        e.preventDefault();
+                        return;
+                    }
+                    if (isPrintingRaw) {
+                        e.preventDefault();
+                        return;
+                    }
+
+                    // 3. Abaikan jika cetak otomatis sudah berjalan untuk transaksi ini (cegah cetak ganda)
+                    if (autoPrintTriggered) {
+                        e.preventDefault();
+                        return;
+                    }
+
+                    e.preventDefault();
+                    executeDirectPrint();
+                    return;
+                }
+                if (e.key === 'F1' || e.key === 'F2') {
+                    e.preventDefault();
+                    return;
+                }
+                return;
+            }
+
+            if (e.key === 'F1') {
+                e.preventDefault();
+                document.getElementById('barcodeSearch').focus();
+            } else if (e.key === 'F2') {
+                e.preventDefault();
+                openPaymentModal();
+            }
+        });
+
+        function filterCatalog() {
+            let query = (document.getElementById('barcodeSearch')?.value || '').toLowerCase().trim();
+            let boxes = document.querySelectorAll('#itemCatalog .item-box');
+            let visibleCount = 0;
+
+            let queryWords = query ? query.split(/\s+/).filter(w => w.length > 0) : [];
+
+            boxes.forEach(box => {
+                let boxCat = (box.getAttribute('data-category') || '').toLowerCase();
+                let boxSearch = (box.getAttribute('data-search') || '').toLowerCase();
+                
+                let matchesCategory = false;
+                // Jika sedang mengetik pencarian, cari di SEMUA kategori agar tidak terblokir pill kategori
+                if (queryWords.length > 0 || currentSelectedCategoryPill === 'Semua') {
+                    matchesCategory = true;
+                } else {
+                    let selLower = currentSelectedCategoryPill.toLowerCase();
+                    matchesCategory = (boxCat === selLower) || boxCat.includes(selLower) || selLower.includes(boxCat);
+                }
+
+                // Cocokkan SEMUA kata kunci yang diketik (multi-kata, urutan bebas)
+                let matchesQuery = queryWords.length === 0 || queryWords.every(word => boxSearch.includes(word));
+
+                if (matchesCategory && matchesQuery) {
+                    box.style.display = 'block';
+                    visibleCount++;
+                } else {
+                    box.style.display = 'none';
+                }
+            });
+
+            let noMatchEl = document.getElementById('noMatchCatalog');
+            if (noMatchEl) {
+                if (visibleCount === 0) {
+                    noMatchEl.classList.remove('d-none');
+                } else {
+                    noMatchEl.classList.add('d-none');
+                }
+            }
+        }
+
+        function openScannerConfigModal(tab) {
+            var modalEl = document.getElementById('cameraModal');
+            var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+            modal.show();
+
+            if (tab === 'camera') {
+                let tabBtn = document.getElementById('tab-camera-btn');
+                if (tabBtn) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+                startCameraScannerLive();
+            } else {
+                let tabBtn = document.getElementById('tab-usb-btn');
+                if (tabBtn) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+                stopCameraScanner();
+                setTimeout(() => {
+                    let testInput = document.getElementById('testScannerInput');
+                    if (testInput) {
+                        testInput.value = '';
+                        testInput.focus();
+                    }
+                }, 400);
+            }
+        }
+
+        function openCameraScannerModal() {
+            openScannerConfigModal('camera');
+        }
+
+        function startCameraScannerLive() {
+            let statusEl = document.getElementById('cameraStatusText');
+            if (!statusEl) return;
+            statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Meminta izin kamera...';
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusEl.innerHTML = `<span class="text-warning"><i class="fa-solid fa-circle-info"></i> Akses video live memerlukan HTTPS / Localhost.<br><small class="text-dark fw-bold">Gunakan tombol "Ambil Foto / Pilih Barcode" di bawah ini untuk scan via HP.</small></span>`;
+                return;
+            }
+
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } })
+                .then(stream => {
+                    stream.getTracks().forEach(track => track.stop());
+                    statusEl.innerText = "Kamera terhubung. Arahkan ke barcode...";
+
+                    if (!html5QrcodeScanner) {
+                        html5QrcodeScanner = new Html5Qrcode("cameraScannerContainer");
+                    }
+
+                    const onScanSuccess = (decodedText, decodedResult) => {
+                        statusEl.innerText = `Terdeteksi: ${decodedText}`;
+                        stopCameraScanner();
+                        var modalObj = bootstrap.Modal.getInstance(document.getElementById('cameraModal'));
+                        if (modalObj) modalObj.hide();
+
+                        processBarcode(decodedText);
+                    };
+
+                    const scanConfig = { fps: 10, qrbox: { width: 250, height: 150 } };
+
+                    html5QrcodeScanner.start({ facingMode: "environment" }, scanConfig, onScanSuccess, () => {})
+                        .catch(err => {
+                            Html5Qrcode.getCameras().then(cameras => {
+                                if (cameras && cameras.length > 0) {
+                                    let camId = cameras[0].id;
+                                    for (let c of cameras) {
+                                        if (c.label.toLowerCase().includes('back') || c.label.toLowerCase().includes('rear')) {
+                                            camId = c.id;
+                                            break;
+                                        }
+                                    }
+                                    html5QrcodeScanner.start(camId, scanConfig, onScanSuccess, () => {});
+                                } else {
+                                    statusEl.innerText = "Tidak ada kamera yang tersedia.";
+                                }
+                            }).catch(e => {
+                                statusEl.innerText = "Gagal mengaktifkan kamera: " + e;
+                            });
+                        });
+                })
+                .catch(err => {
+                    console.error("Camera access error:", err);
+                    statusEl.innerHTML = `<span class="text-warning"><i class="fa-solid fa-circle-info"></i> Akses live ditolak. Gunakan tombol foto di bawah.</span>`;
+                });
+        }
+
+        // Fungsi Uji Coba Scanner USB (Alat Tembak Barcode PC)
+        function handleScannerTest(code) {
+            code = (code || '').trim();
+            let resEl = document.getElementById('testScannerResult');
+            if (!code || !resEl) return;
+
+            playBeepSound();
+            resEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin me-1"></i> Memeriksa barcode <strong>${code}</strong> di database...`;
+
+            fetch(`/Kasir/SearchItem?q=${encodeURIComponent(code)}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.length > 0) {
+                        let item = data[0];
+                        resEl.innerHTML = `
+                            <div class="text-success fw-bold"><i class="fa-solid fa-circle-check me-1"></i> Scanner Berfungsi Normal & Produk Ditemukan!</div>
+                            <div class="text-dark fw-bold mt-1">${item.ItemName}</div>
+                            <div class="text-muted small">Barcode: <code>${code}</code> | Harga: Rp ${(item.PriceSell || 0).toLocaleString('id-ID')} | Stok: ${item.StockAvailable}</div>
+                        `;
+                    } else {
+                        resEl.innerHTML = `
+                            <div class="text-success fw-bold"><i class="fa-solid fa-circle-check me-1"></i> Scanner Berfungsi Normal!</div>
+                            <div class="text-dark small mt-1">Kode barcode terbaca: <code>${code}</code></div>
+                            <div class="text-warning small"><i class="fa-solid fa-circle-info me-1"></i> Barcode ini terbaca lancar, namun belum didaftarkan pada Master Produk toko.</div>
+                        `;
+                    }
+                })
+                .catch(err => {
+                    resEl.innerHTML = `<div class="text-success fw-bold"><i class="fa-solid fa-circle-check me-1"></i> Scanner Terbaca: <code>${code}</code></div>`;
+                });
+        }
+
+        function clearScannerTest() {
+            let input = document.getElementById('testScannerInput');
+            let res = document.getElementById('testScannerResult');
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+            if (res) {
+                res.innerHTML = `<em>Belum ada scan. Silakan tembak salah satu barcode produk dengan alat scan kabel Anda.</em>`;
+            }
+        }
+
+        document.getElementById('testScannerInput')?.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleScannerTest(this.value);
+            }
+        });
+
+        function scanBarcodeFileFromInput(fileInput) {
+            if (!fileInput.files || fileInput.files.length === 0) return;
+            const file = fileInput.files[0];
+            let statusEl = document.getElementById('cameraStatusText');
+            statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Membaca foto barcode...';
+
+            if (!html5QrcodeScanner) {
+                html5QrcodeScanner = new Html5Qrcode("cameraScannerContainer");
+            }
+
+            html5QrcodeScanner.scanFile(file, true)
+                .then(decodedText => {
+                    statusEl.innerText = `Terdeteksi: ${decodedText}`;
+                    stopCameraScanner();
+                    var modalObj = bootstrap.Modal.getInstance(document.getElementById('cameraModal'));
+                    if (modalObj) modalObj.hide();
+
+                    processBarcode(decodedText);
+                })
+                .catch(err => {
+                    console.error("Error scanning file:", err);
+                    statusEl.innerHTML = `<span class="text-danger"><i class="fa-solid fa-triangle-exclamation"></i> Barcode tidak terdeteksi dari foto.<br><small class="text-muted">Pastikan foto barcode dekat, jelas, dan terang.</small></span>`;
+                });
+        }
+
+        function stopCameraScanner() {
+            if (html5QrcodeScanner) {
+                try {
+                    if (html5QrcodeScanner.isScanning) {
+                        html5QrcodeScanner.stop().catch(err => console.error(err));
+                    }
+                } catch (e) {
+                    console.error("Error stopping scanner:", e);
+                }
+            }
+        }
+
+        function addToCart(item) {
+            if (!item || !item.ItemID || item.ItemID <= 0) {
+                alert('Data item tidak valid atau ID tidak ditemukan!');
+                return;
+            }
+            let isService = item.ItemType && (item.ItemType.toLowerCase() === 'jasa' || item.ItemType.toLowerCase() === 'layanan');
+            if (!isService && item.StockAvailable <= 0) {
+                alert(`Stok barang '${item.ItemName}' telah habis! Tidak dapat dimasukkan ke keranjang.`);
+                return;
+            }
+
+            let existing = cart.find(x => x.ItemID === item.ItemID);
+            if (existing) {
+                if (!isService && (existing.Qty + 1 > item.StockAvailable)) {
+                    alert(`Stok '${item.ItemName}' tidak mencukupi! (Tersedia: ${item.StockAvailable})`);
+                    return;
+                }
+                existing.Qty++;
+                recalculateItemTotals(existing);
+            } else {
+                let newItem = {
+                    ItemID: item.ItemID,
+                    SKU: item.SKU,
+                    ItemName: item.ItemName,
+                    ItemType: item.ItemType,
+                    StockAvailable: item.StockAvailable,
+                    Qty: 1,
+                    HargaSatuan: item.PriceSell,
+                    DiskonPerPcs: 0,
+                    Diskon: 0,
+                    Subtotal: item.PriceSell,
+                    Catatan: ''
+                };
+                cart.push(newItem);
+            }
+            renderCart();
+        }
+
+        function setItemQtyDirect(itemId, val) {
+            let item = cart.find(x => x.ItemID === itemId);
+            if (!item) return;
+            let qty = parseInt(val);
+            if (isNaN(qty) || qty <= 0) qty = 1;
+            let isService = item.ItemType && (item.ItemType.toLowerCase() === 'jasa' || item.ItemType.toLowerCase() === 'layanan');
+            if (!isService && item.StockAvailable !== undefined && qty > item.StockAvailable) {
+                alert(`Stok '${item.ItemName}' tidak mencukupi! (Tersedia: ${item.StockAvailable})`);
+                qty = item.StockAvailable > 0 ? item.StockAvailable : 1;
+            }
+            item.Qty = qty;
+            recalculateItemTotals(item);
+            renderCart();
+        }
+
+        function updateQty(itemId, change) {
+            let item = cart.find(x => x.ItemID === itemId);
+            if (!item) return;
+            let targetQty = item.Qty + change;
+            let isService = item.ItemType && (item.ItemType.toLowerCase() === 'jasa' || item.ItemType.toLowerCase() === 'layanan');
+            if (change > 0 && !isService && item.StockAvailable !== undefined && targetQty > item.StockAvailable) {
+                alert(`Stok '${item.ItemName}' tidak mencukupi! (Tersedia: ${item.StockAvailable})`);
+                return;
+            }
+            if (targetQty <= 0) {
+                removeFromCart(itemId);
+                return;
+            }
+            item.Qty = targetQty;
+            recalculateItemTotals(item);
+            renderCart();
+        }
+
+        function recalculateItemTotals(item) {
+            let qty = parseInt(item.Qty) || 1;
+            let hargaSatuan = parseFloat(item.HargaSatuan) || 0;
+            let diskonPerPcs = parseFloat(item.DiskonPerPcs) || 0;
+            if (diskonPerPcs > hargaSatuan) diskonPerPcs = hargaSatuan;
+            if (diskonPerPcs < 0) diskonPerPcs = 0;
+
+            let totalDiskonBaris = diskonPerPcs * qty;
+            let subtotalKotor = hargaSatuan * qty;
+            let subtotalBersih = subtotalKotor - totalDiskonBaris;
+            if (subtotalBersih < 0) subtotalBersih = 0;
+
+            item.Qty = qty;
+            item.DiskonPerPcs = diskonPerPcs;
+            item.Diskon = totalDiskonBaris;
+            item.Subtotal = subtotalBersih;
+        }
+
+        function updateItemDiskon(itemId, val) {
+            let item = cart.find(x => x.ItemID === itemId);
+            if (!item) return;
+            let diskonPerPcs = parseFloat(val || 0);
+            if (isNaN(diskonPerPcs) || diskonPerPcs < 0) diskonPerPcs = 0;
+            if (diskonPerPcs > item.HargaSatuan) {
+                alert(`Diskon per pcs (Rp ${diskonPerPcs.toLocaleString('id-ID')}) tidak boleh melebihi harga satuan barang (Rp ${item.HargaSatuan.toLocaleString('id-ID')})!`);
+                diskonPerPcs = item.HargaSatuan;
+            }
+            item.DiskonPerPcs = diskonPerPcs;
+            recalculateItemTotals(item);
+            calculateCartTotal();
+        }
+
+        function removeFromCart(itemId) {
+            cart = cart.filter(x => x.ItemID !== itemId);
+            renderCart();
+        }
+
+        function clearCart() {
+            cart = [];
+            resetCustomerSelection();
+            renderCart();
+        }
+
+        function updateItemCatatan(itemId, val) {
+            let item = cart.find(x => x.ItemID === itemId);
+            if (item) {
+                item.Catatan = val;
+            }
+        }
+
+        function openCustomerSelectModal() {
+            let inputPos = document.getElementById('inputNamaPelangganPOS');
+            let manualInput = document.getElementById('modalInputNamaPelangganManual');
+            if (manualInput && inputPos) {
+                manualInput.value = inputPos.value || '';
+            }
+            let modal = new bootstrap.Modal(document.getElementById('customerSelectModal'));
+            modal.show();
+        }
+
+        function toggleCustomerTypeInput(val) {
+            let boxUmum = document.getElementById('boxPelangganUmumInput');
+            let boxTerdaftar = document.getElementById('boxPelangganTerdaftarSelect');
+            if (val === 'terdaftar') {
+                if (boxUmum) boxUmum.classList.add('d-none');
+                if (boxTerdaftar) boxTerdaftar.classList.remove('d-none');
+            } else {
+                if (boxUmum) boxUmum.classList.remove('d-none');
+                if (boxTerdaftar) boxTerdaftar.classList.add('d-none');
+            }
+        }
+
+        function applyCustomerSelection() {
+            let custType = document.getElementById('modalCustTypeRadio')?.value || 'umum';
+            let hiddenCust = document.getElementById('customerSelect');
+            let displayLabel = document.getElementById('selectedCustomerDisplayName');
+            let inputPos = document.getElementById('inputNamaPelangganPOS');
+
+            if (custType === 'terdaftar') {
+                let sel = document.getElementById('modalRegisteredCustomerSelect');
+                let custId = sel?.value;
+                let opt = sel?.options[sel.selectedIndex];
+                let name = opt?.getAttribute('data-name') || opt?.text || 'Pelanggan Umum';
+                if (!custId || custId == "1") {
+                    alert('Silakan pilih salah satu pelanggan terdaftar dari daftar!');
+                    return;
+                }
+                if (hiddenCust) hiddenCust.value = custId;
+                if (displayLabel) displayLabel.innerText = name;
+                if (inputPos) inputPos.value = '';
+            } else {
+                let manualName = document.getElementById('modalInputNamaPelangganManual')?.value.trim() || '';
+                if (hiddenCust) hiddenCust.value = '1';
+                if (inputPos) inputPos.value = manualName;
+                if (displayLabel) {
+                    displayLabel.innerText = manualName ? `${manualName} (Umum)` : 'Pelanggan Umum';
+                }
+            }
+
+            bootstrap.Modal.getInstance(document.getElementById('customerSelectModal'))?.hide();
+        }
+
+        function syncCustomerNameFromModal(val) {
+            let displayLabel = document.getElementById('selectedCustomerDisplayName');
+            let hiddenCust = document.getElementById('customerSelect');
+            if (!hiddenCust || hiddenCust.value == '1') {
+                if (displayLabel) {
+                    displayLabel.innerText = val.trim() ? `${val.trim()} (Umum)` : 'Pelanggan Umum';
+                }
+            }
+        }
+
+        function resetCustomerSelection() {
+            let hiddenCust = document.getElementById('customerSelect');
+            if (hiddenCust) hiddenCust.value = '1';
+            let displayLabel = document.getElementById('selectedCustomerDisplayName');
+            if (displayLabel) displayLabel.innerText = 'Pelanggan Umum';
+            let inputPos = document.getElementById('inputNamaPelangganPOS');
+            if (inputPos) inputPos.value = '';
+            let manualInput = document.getElementById('modalInputNamaPelangganManual');
+            if (manualInput) manualInput.value = '';
+            let custTypeRadio = document.getElementById('modalCustTypeRadio');
+            if (custTypeRadio) {
+                custTypeRadio.value = 'umum';
+                toggleCustomerTypeInput('umum');
+            }
+        }
+
+        function renderCart() {
+            let container = document.getElementById('cartItemsList');
+            if (!container) return;
+
+            let totalItemCount = cart.reduce((sum, x) => sum + x.Qty, 0);
+            let lblCount = document.getElementById('cartCountLabel');
+            if (lblCount) lblCount.innerText = totalItemCount;
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-muted py-4">
+                        <i class="fa-solid fa-cart-shopping fs-3 mb-2 d-block" style="color: var(--text-muted); opacity: 0.4;"></i>
+                        <span style="font-size: 0.82rem;">Keranjang belanja kosong</span>
+                    </div>`;
+                calculateCartTotal();
+                return;
+            }
+
+            let html = '';
+            cart.forEach(item => {
+                html += `
+                    <div class="cart-item-card">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div class="overflow-hidden me-2" style="max-width: 52%;">
+                                <div class="fw-semibold text-truncate" style="font-size: 0.82rem;" title="${item.ItemName}">${item.ItemName}</div>
+                                <small style="color: var(--text-muted); font-size: 0.72rem;">Rp ${item.HargaSatuan.toLocaleString('id-ID')}</small>
+                            </div>
+                            <div class="d-flex align-items-center gap-1">
+                                <button type="button" class="qty-control-btn" onclick="updateQty(${item.ItemID}, -1)" title="Kurangi 1">-</button>
+                                <input type="number" 
+                                       min="1" 
+                                       class="qty-input-direct" 
+                                       value="${item.Qty}" 
+                                       onchange="setItemQtyDirect(${item.ItemID}, this.value)" 
+                                       onkeydown="if(event.key==='Enter'){ this.blur(); }" 
+                                       onfocus="this.select()" 
+                                       title="Klik langsung untuk ganti jumlah kuantitas" />
+                                <button type="button" class="qty-control-btn" onclick="updateQty(${item.ItemID}, 1)" title="Tambah 1">+</button>
+                                <button type="button" class="btn btn-link p-0 ms-1" style="color: #DC2626; font-size: 0.75rem;" onclick="removeFromCart(${item.ItemID})" title="Hapus dari keranjang">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row g-1 mt-1 align-items-center">
+                            <div class="col-6">
+                                <input type="text" class="form-control form-control-sm" style="font-size: 0.7rem; padding: 2px 6px; border-color: var(--border-light);" placeholder="+ Catatan..." value="${item.Catatan || ''}" onchange="updateItemCatatan(${item.ItemID}, this.value)" />
+                            </div>
+                            <div class="col-6 d-flex align-items-center justify-content-end gap-1">
+                                <span style="font-size: 0.68rem; color: #DC2626; font-weight: 500;" title="Diskon per pcs"><i class="fa-solid fa-tag me-1"></i>Disc/pcs:</span>
+                                <input type="number" 
+                                       class="form-control form-control-sm text-end fw-semibold" 
+                                       style="width: 72px; font-size: 0.72rem; padding: 2px 4px; color: #DC2626; border-color: var(--border-light);" 
+                                       value="${item.DiskonPerPcs || 0}" 
+                                       min="0" 
+                                       max="${item.HargaSatuan}" 
+                                       step="500" 
+                                       placeholder="0" 
+                                       title="Nominal diskon per satuan barang (pcs)" 
+                                       oninput="updateItemDiskon(${item.ItemID}, this.value)" />
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+            calculateCartTotal();
+        }
+
+        function calculateCartTotal() {
+            cart.forEach(x => recalculateItemTotals(x));
+            let grossSubtotal = cart.reduce((sum, x) => sum + (x.HargaSatuan * x.Qty), 0);
+            let totalDiscounts = cart.reduce((sum, x) => sum + (x.Diskon || 0), 0);
+
+            document.getElementById('inputDiscount').value = totalDiscounts;
+            grandTotalValue = grossSubtotal - totalDiscounts;
+            if (grandTotalValue < 0) grandTotalValue = 0;
+
+            let subtotalEl = document.getElementById('subtotalDisplay') || document.getElementById('lblSubtotal');
+            if (subtotalEl) subtotalEl.innerText = "Rp " + Math.round(grossSubtotal).toLocaleString('id-ID');
+
+            let diskonEl = document.getElementById('diskonDisplay');
+            if (diskonEl) diskonEl.innerText = "- Rp " + Math.round(totalDiscounts).toLocaleString('id-ID');
+
+            let grandTotalEl = document.getElementById('grandTotalDisplay') || document.getElementById('lblGrandTotal');
+            if (grandTotalEl) grandTotalEl.innerText = "Rp " + Math.round(grandTotalValue).toLocaleString('id-ID');
+        }
+
+        function onPaymentMethodSelectChanged(val) {
+            let hiddenSel = document.getElementById('paymentMethodSelect');
+            if (hiddenSel) hiddenSel.value = val;
+
+            let creditBox = document.getElementById('creditCustomerBox');
+            let isCredit = (val === 'CustomerCredit');
+
+            if (creditBox) {
+                if (isCredit) {
+                    creditBox.classList.remove('d-none');
+                } else {
+                    creditBox.classList.add('d-none');
+                }
+            }
+
+            let modalPaymentTitle = document.getElementById('modalPaymentTitle');
+            let labelDibayar = document.getElementById('labelDibayar');
+            let inputDibayar = document.getElementById('inputDibayar');
+            let labelKembalianHeader = document.getElementById('labelKembalianHeader');
+            let btnSubmitCheckout = document.getElementById('btnSubmitCheckout');
+
+            if (isCredit) {
+                if (modalPaymentTitle) modalPaymentTitle.innerHTML = `<i class="fa-solid fa-file-invoice-dollar me-2" style="color: #DC2626;"></i> Transaksi Kredit / Piutang Pelanggan`;
+                if (labelDibayar) labelDibayar.innerText = "Uang Muka / DP (Kosongkan jika Rp 0)";
+                if (inputDibayar) inputDibayar.value = 0;
+                if (labelKembalianHeader) labelKembalianHeader.innerText = "Sisa Piutang / Hutang:";
+                if (btnSubmitCheckout) btnSubmitCheckout.innerHTML = `<i class="fa-solid fa-file-invoice-dollar"></i> SIMPAN TRANSAKSI KREDIT`;
+            } else {
+                if (modalPaymentTitle) modalPaymentTitle.innerHTML = `<i class="fa-solid fa-money-bill-wave me-2"></i> Pembayaran Transaksi`;
+                if (labelDibayar) labelDibayar.innerText = "Uang Diterima (Rp)";
+                if (inputDibayar) inputDibayar.value = Math.round(grandTotalValue);
+                if (labelKembalianHeader) labelKembalianHeader.innerText = "Kembalian:";
+                if (btnSubmitCheckout) btnSubmitCheckout.innerHTML = `<i class="fa-solid fa-print"></i> SIMPAN & CETAK STRUK`;
+            }
+
+            calculateChange();
+        }
+
+        function onCreditCustomerChanged(val) {
+            let hiddenCust = document.getElementById('customerSelect');
+            let formBox = document.getElementById('quickCustomerFormBox');
+
+            if (val === 'NEW_CUSTOMER') {
+                if (formBox) formBox.classList.remove('d-none');
+                document.getElementById('quickCustName')?.focus();
+            } else {
+                if (formBox) formBox.classList.add('d-none');
+                if (hiddenCust) hiddenCust.value = val;
+            }
+        }
+
+        function cancelQuickCustomer() {
+            let formBox = document.getElementById('quickCustomerFormBox');
+            if (formBox) formBox.classList.add('d-none');
+            let select = document.getElementById('modalCreditCustomerSelect');
+            if (select) select.value = "1";
+        }
+
+        function saveQuickCustomer() {
+            let name = (document.getElementById('quickCustName')?.value || '').trim();
+            let phone = (document.getElementById('quickCustPhone')?.value || '').trim();
+
+            if (!name) {
+                alert('Nama pelanggan wajib diisi!');
+                return;
+            }
+
+            fetch('/Customer/CreateQuickCustomer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ Name: name, Phone: phone })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.success && data.customer) {
+                    let cust = data.customer;
+                    let creditSel = document.getElementById('modalCreditCustomerSelect');
+                    let mainCustSel = document.getElementById('customerSelect');
+
+                    let option = document.createElement('option');
+                    option.value = cust.CustomerID;
+                    option.text = `${cust.CustomerName} (${cust.CustomerType || 'Retail'})`;
+                    option.selected = true;
+
+                    if (creditSel) creditSel.appendChild(option);
+
+                    let option2 = document.createElement('option');
+                    option2.value = cust.CustomerID;
+                    option2.text = `${cust.CustomerName} (${cust.CustomerType || 'Retail'})`;
+                    option2.selected = true;
+
+                    if (mainCustSel) mainCustSel.appendChild(option2);
+
+                    if (creditSel) creditSel.value = cust.CustomerID;
+                    if (mainCustSel) mainCustSel.value = cust.CustomerID;
+
+                    let formBox = document.getElementById('quickCustomerFormBox');
+                    if (formBox) formBox.classList.add('d-none');
+
+                    document.getElementById('quickCustName').value = '';
+                    document.getElementById('quickCustPhone').value = '';
+                    alert(`Pelanggan '${cust.CustomerName}' berhasil disimpan dan terpilih!`);
+                } else {
+                    alert('Gagal membuat pelanggan: ' + ((data && data.message) ? data.message : 'Error'));
+                }
+            })
+            .catch(err => {
+                alert('Terjadi kesalahan jaringan/server.');
+            });
+        }
+
+        function openPaymentModal() {
+            if (cart.length === 0) {
+                alert('Keranjang belanja masih kosong!');
+                return;
+            }
+
+            document.getElementById('modalGrandTotal').innerText = "Rp " + Math.round(grandTotalValue).toLocaleString();
+            
+            let curVal = document.getElementById('modalPaymentMethodSelect')?.value || 'Cash';
+            onPaymentMethodSelectChanged(curVal);
+
+            var modal = new bootstrap.Modal(document.getElementById('paymentModal'));
+            modal.show();
+        }
+
+        function setQuickCash(val) {
+            if (val === 'pas') {
+                document.getElementById('inputDibayar').value = Math.round(grandTotalValue);
+            } else {
+                document.getElementById('inputDibayar').value = val;
+            }
+            calculateChange();
+        }
+
+        function calculateChange() {
+            let pMethod = document.getElementById('modalPaymentMethodSelect')?.value || document.getElementById('paymentMethodSelect')?.value || 'Cash';
+            let isCredit = (pMethod === 'CustomerCredit' || pMethod.includes('Kredit') || pMethod.includes('Piutang'));
+            let dibayar = parseFloat(document.getElementById('inputDibayar').value || 0);
+
+            if (isCredit) {
+                let sisaPiutang = grandTotalValue - dibayar;
+                if (sisaPiutang < 0) sisaPiutang = 0;
+                document.getElementById('lblKembalian').innerText = "Rp " + Math.round(sisaPiutang).toLocaleString('id-ID');
+                document.getElementById('lblKembalian').className = "fw-bold m-0";
+                document.getElementById('lblKembalian').style.color = (sisaPiutang > 0 ? "#DC2626" : "#10B981");
+            } else {
+                let kembali = dibayar - grandTotalValue;
+                document.getElementById('lblKembalian').innerText = "Rp " + (kembali >= 0 ? Math.round(kembali).toLocaleString('id-ID') : "0 (Kurang)");
+                document.getElementById('lblKembalian').className = "fw-bold m-0";
+                document.getElementById('lblKembalian').style.color = (kembali >= 0 ? "#FBBF24" : "#EF4444");
+            }
+        }
+
+        function processCheckout() {
+            let dibayar = parseFloat(document.getElementById('inputDibayar').value || 0);
+            let pMethod = document.getElementById('modalPaymentMethodSelect')?.value || document.getElementById('paymentMethodSelect')?.value || 'Cash';
+            let operatorKasir = document.getElementById('kasirShiftOperator')?.value || "Kasir";
+            let custId = parseInt(document.getElementById('customerSelect').value || 1);
+            let rencanaCicilan = parseInt(document.getElementById('inputCicilanRencanaPOS')?.value || 0);
+
+            if (pMethod === 'CustomerCredit') {
+                let modalCustVal = parseInt(document.getElementById('modalCreditCustomerSelect')?.value || 1);
+                if (modalCustVal > 1) custId = modalCustVal;
+
+                if (custId <= 1) {
+                    alert('Transaksi kredit/utang memerlukan nama pelanggan terdaftar. Silakan pilih nama pelanggan pada menu dropdown!');
+                    return;
+                }
+            }
+
+            if (dibayar < grandTotalValue && pMethod === 'Cash') {
+                alert('Uang pembayaran kurang dari total tagihan!');
+                return;
+            }
+
+            let ketNote = document.getElementById('inputKeterangan')?.value || '';
+            let namaPelangganPos = document.getElementById('inputNamaPelangganPOS')?.value.trim() || '';
+            let noHpPos = document.getElementById('inputNoHPPOS')?.value.trim() || '';
+            let estimasiSelesaiPos = document.getElementById('inputEstimasiSelesaiPOS')?.value.trim() || '';
+            let now = new Date();
+            let curH = now.getHours();
+            let shiftTag = (curH >= 7 && curH < 12) ? "Shift Pagi (07:00-12:00)" : (curH >= 12 && curH < 18) ? "Shift Siang (12:00-18:00)" : "Luar Shift (18:00-07:00)";
+            let finalKeterangan = `Kasir Shift: ${operatorKasir} [${shiftTag}]` + (ketNote ? ` | Note: ${ketNote}` : '');
+
+            let grossSubtotal = cart.reduce((sum, x) => sum + (x.HargaSatuan * x.Qty), 0);
+            let totalDiscounts = cart.reduce((sum, x) => sum + (x.Diskon || 0), 0);
+
+            let dto = {
+                CustomerID: custId,
+                SubTotal: grossSubtotal,
+                Diskon: totalDiscounts,
+                PPN: 0,
+                Total: grandTotalValue,
+                Dibayar: dibayar,
+                Kembali: Math.max(0, dibayar - grandTotalValue),
+                MetodePembayaran: pMethod,
+                Keterangan: finalKeterangan,
+                NamaPelanggan: namaPelangganPos,
+                NoHP: noHpPos,
+                EstimasiSelesai: estimasiSelesaiPos,
+                JumlahCicilanRencana: rencanaCicilan,
+                Items: cart.map(x => ({
+                    ItemID: x.ItemID,
+                    SKU: x.SKU,
+                    ItemName: x.ItemName,
+                    Qty: x.Qty,
+                    HargaSatuan: x.HargaSatuan,
+                    Diskon: x.Diskon || 0,
+                    Subtotal: x.Subtotal,
+                    Catatan: x.Catatan || ''
+                }))
+            };
+
+            fetch('/Kasir/Checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dto)
+            })
+            .then(res => res.json())
+            .then(res => {
+                if (res.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('paymentModal')).hide();
+
+                    // 1. Instant local DOM stock deduction
+                    cart.forEach(cartItem => {
+                        let badge = document.getElementById(`stock-badge-${cartItem.ItemID}`);
+                        if (badge) {
+                            let match = badge.innerText.match(/\d+/);
+                            if (match) {
+                                let curStock = parseInt(match[0]);
+                                let newStock = Math.max(0, curStock - cartItem.Qty);
+                                if (newStock <= 0) {
+                                    badge.className = "product-stock-badge badge-soft-danger";
+                                    badge.innerText = "Habis";
+                                } else if (newStock <= 5) {
+                                    badge.className = "product-stock-badge badge-soft-warning";
+                                    badge.innerText = "Sisa: " + newStock;
+                                } else {
+                                    badge.className = "product-stock-badge badge-soft-success";
+                                    badge.innerText = "Stok: " + newStock;
+                                }
+                            }
+                        }
+                    });
+
+                    // 2. Sync database stock in background
+                    refreshCatalogStock();
+
+                    loadStrukPartial(res.noNota);
+                } else {
+                    alert('Gagal: ' + res.message);
+                }
+            })
+            .catch(err => alert('Error: ' + err));
+        }
+
+        function refreshCatalogStock() {
+            fetch('/Kasir/SearchItem?q=')
+                .then(res => res.json())
+                .then(items => {
+                    if (!items || !items.length) return;
+                    items.forEach(item => {
+                        let badge = document.getElementById(`stock-badge-${item.ItemID}`);
+                        let prodCard = document.getElementById(`product-card-${item.ItemID}`);
+                        let isService = item.ItemType && (item.ItemType.toLowerCase() === 'jasa' || item.ItemType.toLowerCase() === 'layanan');
+                        if (!isService && !item.IsPhysicalStock) isService = true;
+
+                        if (badge) {
+                            if (isService) {
+                                badge.className = "product-stock-badge badge-soft-info";
+                                badge.innerText = "Jasa";
+                            } else if (item.StockAvailable <= 0) {
+                                badge.className = "product-stock-badge badge-soft-danger";
+                                badge.innerText = "Habis";
+                            } else if (item.StockAvailable <= item.MinStock) {
+                                badge.className = "product-stock-badge badge-soft-warning";
+                                badge.innerText = "Sisa: " + item.StockAvailable;
+                            } else {
+                                badge.className = "product-stock-badge badge-soft-success";
+                                badge.innerText = "Stok: " + item.StockAvailable;
+                            }
+                        }
+                        if (prodCard) {
+                            let isOutOfStock = !isService && item.StockAvailable <= 0;
+                            if (isOutOfStock) {
+                                prodCard.classList.add('opacity-75', 'border-danger-subtle');
+                            } else {
+                                prodCard.classList.remove('opacity-75', 'border-danger-subtle');
+                            }
+                            let btnAdd = prodCard.querySelector('.btn-add-product');
+                            if (btnAdd) {
+                                btnAdd.style.background = isOutOfStock ? '#94A3B8' : '';
+                                btnAdd.style.cursor = isOutOfStock ? 'not-allowed' : '';
+                                btnAdd.disabled = isOutOfStock;
+                                let icon = btnAdd.querySelector('i');
+                                if (icon) {
+                                    icon.className = isOutOfStock ? 'fa-solid fa-ban' : 'fa-solid fa-plus';
+                                }
+                            }
+                            prodCard.onclick = function() { addToCart(item); };
+                        }
+                    });
+                })
+                .catch(err => console.error("Error refreshing catalog stock:", err));
+        }
+
+        let currentReceiptNoNota = '';
+        let isPrintingRaw = false;
+        let autoPrintTriggered = false;
+
+        function loadStrukPartial(noNota) {
+            currentReceiptNoNota = noNota;
+            autoPrintTriggered = false;
+            hideDirectPrintNotification();
+
+            fetch(`/Kasir/Struk?noNota=${encodeURIComponent(noNota)}`)
+                .then(res => res.text())
+                .then(html => {
+                    document.getElementById('receiptModalContent').innerHTML = html;
+                    var rModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('receiptModal'));
+                    rModal.show();
+
+                    // Cek opsi auto-print setelah bayar
+                    checkAndTriggerAutoPrint(noNota);
+                });
+        }
+
+        function checkAndTriggerAutoPrint(noNota) {
+            if (autoPrintTriggered) return;
+
+            let cachedAutoPrint = localStorage.getItem('raw_printer_autoprint') === '1';
+
+            fetch('/Printer/Devices')
+                .then(res => res.json())
+                .then(data => {
+                    let shouldAutoPrint = false;
+                    if (data && data.success && data.settings) {
+                        shouldAutoPrint = !!data.settings.autoPrint;
+                        localStorage.setItem('raw_printer_autoprint', shouldAutoPrint ? '1' : '0');
+                    } else {
+                        shouldAutoPrint = cachedAutoPrint;
+                    }
+
+                    if (shouldAutoPrint && !autoPrintTriggered && currentReceiptNoNota === noNota) {
+                        autoPrintTriggered = true;
+                        executeDirectPrint();
+                    }
+                })
+                .catch(() => {
+                    if (cachedAutoPrint && !autoPrintTriggered && currentReceiptNoNota === noNota) {
+                        autoPrintTriggered = true;
+                        executeDirectPrint();
+                    }
+                });
+        }
+
+        function executeDirectPrint() {
+            if (isPrintingRaw) return;
+            if (!currentReceiptNoNota) {
+                showDirectPrintNotification('Nomor nota tidak ditemukan.', 'danger');
+                return;
+            }
+
+            isPrintingRaw = true;
+            let btn = document.getElementById('btnDirectPrint');
+            let origHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Mencetak...';
+            }
+            hideDirectPrintNotification();
+
+            fetch('/Kasir/PrintRaw', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ noNota: currentReceiptNoNota })
+            })
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(data => {
+                isPrintingRaw = false;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+
+                if (data && data.success) {
+                    showDirectPrintNotification('Struk tercetak', 'success');
+                    setTimeout(() => {
+                        hideDirectPrintNotification();
+                    }, 2000);
+                } else {
+                    autoPrintTriggered = false; // Izinkan coba lagi jika gagal
+                    let msg = (data && data.message) ? data.message : 'Gagal mengirim struk ke printer.';
+                    showDirectPrintNotification(msg, 'danger');
+                }
+            })
+            .catch(err => {
+                isPrintingRaw = false;
+                autoPrintTriggered = false; // Izinkan coba lagi jika gagal
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+                showDirectPrintNotification('Gagal mencetak: ' + err.message, 'danger');
+            });
+        }
+
+        function showDirectPrintNotification(message, type) {
+            let container = document.getElementById('directPrintNotification');
+            if (!container) return;
+
+            if (type === 'success') {
+                container.innerHTML = `
+                    <div class="alert alert-success alert-pro-success py-2 px-3 m-0 d-flex align-items-center justify-content-center gap-2 fw-semibold" style="font-size: 0.85rem;">
+                        <i class="fa-solid fa-circle-check"></i> ${message}
+                    </div>`;
+            } else {
+                container.innerHTML = `
+                    <div class="alert alert-danger alert-pro-danger py-2 px-3 m-0 d-flex align-items-center justify-content-between gap-2" style="font-size: 0.82rem;">
+                        <span class="text-start"><i class="fa-solid fa-triangle-exclamation me-1"></i> ${message}</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 fw-semibold" onclick="executeDirectPrint()">
+                            <i class="fa-solid fa-rotate-right me-1"></i> Coba Lagi
+                        </button>
+                    </div>`;
+            }
+            container.classList.remove('d-none');
+        }
+
+        function hideDirectPrintNotification() {
+            let container = document.getElementById('directPrintNotification');
+            if (container) {
+                container.classList.add('d-none');
+                container.innerHTML = '';
+            }
+        }
+
+        function printReceipt(mode, paperSize) {
+            mode = mode || 'thermal';
+            if (mode === 'thermal') {
+                paperSize = paperSize || document.getElementById('thermalPaperSizeSelect')?.value || localStorage.getItem('thermal_paper_size') || '58mm';
+                var printEl = document.getElementById('printableReceipt');
+                if (!printEl) return;
+                var paperClass = (paperSize === '80mm') ? 'paper-80mm' : 'paper-58mm';
+                var clone = printEl.cloneNode(true);
+                clone.classList.remove('paper-58mm', 'paper-80mm', 'd-none');
+                clone.classList.add('receipt-container', paperClass);
+                // Bersihkan elemen barcode/SVG/canvas yang tidak diinginkan agar struk bersih
+                clone.querySelectorAll('svg, canvas, #printableBarcodeArea, .barcode-sticker-card').forEach(el => el.remove());
+                var printContents = clone.outerHTML;
+
+                var win = window.open('', '', 'width=650,height=750');
+                if (!win) {
+                    alert('Jendela cetak terblokir oleh browser. Harap izinkan popup di browser!');
+                    return;
+                }
+
+                win.document.write(`<!DOCTYPE html><html><head><title>Struk Transaksi - Gaya Cell</title>
+                <style>
+                    /* Thermal Header Resets (Missing Bootstrap Classes) */
+                    .thermal-store-name { margin: 0 !important; font-size: 14px !important; font-weight: bold !important; text-transform: uppercase !important; text-align: center !important; }
+                    .thermal-store-address { margin: 1px 0 !important; font-size: 10px !important; line-height: 1.1 !important; text-align: center !important; display: block !important; }
+                    .thermal-header-container { text-align: center !important; width: 100% !important; margin-bottom: 5px !important; display: flex !important; flex-direction: column !important; align-items: center !important; gap: 0 !important; }
+                    .thermal-logo { margin: 0 auto 2px auto !important; display: block !important; }
+                    
+                    @@page {
+                        size: auto;
+                        margin: 0mm;
+                    }
+                    @@media print {
+                        html, body {
+                            margin: 0 !important;
+                            padding: 0 !important;
+                            background: #fff !important;
+                            font-family: 'Courier New', Courier, monospace !important;
+                            font-size: 11px !important;
+                            line-height: 1.3 !important;
+                            color: #000 !important;
+                            -webkit-print-color-adjust: exact !important;
+                            print-color-adjust: exact !important;
+                        }
+                        .receipt-container {
+                            width: 100% !important;
+                            max-width: 100% !important;
+                            margin: 0 !important;
+                            padding: 1mm 2mm !important;
+                            box-sizing: border-box !important;
+                            box-shadow: none !important;
+                            border-radius: 0 !important;
+                        }
+                        .paper-58mm {
+                            width: 100% !important;
+                            max-width: 100% !important;
+                            font-size: 11px !important;
+                        }
+                        .paper-80mm {
+                            width: 100% !important;
+                            max-width: 100% !important;
+                            font-size: 12.5px !important;
+                        }
+                        .receipt-container, .receipt-container * {
+                            color: #000000 !important;
+                            font-family: 'Courier New', Courier, monospace !important;
+                        }
+                        .receipt-container .fw-bold, .receipt-container strong, .receipt-container th {
+                            font-weight: 800 !important;
+                            color: #000000 !important;
+                        }
+                        .receipt-table {
+                            width: 100% !important;
+                            border-collapse: collapse !important;
+                        }
+                        .receipt-table td, 
+                        .receipt-table th {
+                            padding: 2px 0 !important;
+                            vertical-align: top !important;
+                        }
+                        .receipt-divider, .thermal-dashed {
+                            border-top: 1px dashed #000 !important;
+                            margin: 4px 0 !important;
+                            width: 100% !important;
+                        }
+                        .no-print, .btn, .modal-header, .modal-footer {
+                            display: none !important;
+                        }
+                    }
+                    @@media screen {
+                        html, body {
+                            margin: 0; padding: 24px 16px;
+                            background: #525659;
+                            font-family: 'Courier New', Courier, monospace;
+                            display: flex; justify-content: center;
+                        }
+                        .receipt-container {
+                            background: #fff;
+                            width: 380px !important;
+                            max-width: 380px !important;
+                            box-sizing: border-box;
+                            padding: 24px 22px;
+                            box-shadow: 0 6px 25px rgba(0,0,0,0.45);
+                            color: #000;
+                            font-size: 14px !important;
+                            line-height: 1.4 !important;
+                            border-radius: 6px;
+                        }
+                        .receipt-container.paper-58mm,
+                        .receipt-container.paper-80mm {
+                            width: 380px !important;
+                            max-width: 380px !important;
+                            font-size: 14px !important;
+                        }
+                        .receipt-container div:not(.thermal-header-container):not(.thermal-store-address),
+                        .receipt-container span,
+                        .receipt-container p:not(.thermal-store-address),
+                        .receipt-container td,
+                        .receipt-container th {
+                            font-size: 13.5px !important;
+                        }
+                        .receipt-container h5.thermal-store-name {
+                            font-size: 14px !important;
+                            line-height: 1.1 !important;
+                        }
+                        .receipt-container .thermal-store-address {
+                            font-size: 11.5px !important;
+                            line-height: 1.15 !important;
+                        }
+                        .receipt-container small,
+                        .receipt-container .small {
+                            font-size: 12px !important;
+                        }
+                        .thermal-header-container {
+                            text-align: center !important;
+                            margin-left: auto !important;
+                            margin-right: auto !important;
+                            width: 100% !important;
+                        }
+                        .thermal-logo, 
+                        .thermal-store-name,
+                        .thermal-store-address {
+                            text-align: center !important;
+                            margin-left: auto !important;
+                            margin-right: auto !important;
+                            display: block !important;
+                            width: 100% !important;
+                        }
+                        .receipt-table { width: 100%; border-collapse: collapse; }
+                        .receipt-table td, .receipt-table th { padding: 4px 0; vertical-align: top; }
+                        .receipt-divider, .thermal-dashed { border-top: 1px dashed #000; margin: 8px 0; width: 100%; }
+                    }
+                </style></head><body>
+                ${printContents}
+                <script>
+                    window.onload = function() {
+                        setTimeout(function() {
+                            window.print();
+                        }, 350);
+                    };
+                <\/script>
+                </body></html>`);
+                win.document.close();
+                win.focus();
+            } else {
+                // Standard A4 / Inkjet Printer (Epson L3210, Canon, HP, etc.)
+                var printEl = document.getElementById('printableNotaA4');
+                if (!printEl) return;
+                var clone = printEl.cloneNode(true);
+                clone.style.display = 'block';
+                var printContents = clone.innerHTML;
+                var win = window.open('', '', 'width=950,height=850');
+                if (!win) {
+                    alert('Jendela cetak terblokir oleh browser. Harap izinkan popup di browser!');
+                    return;
+                }
+                win.document.write(`<!DOCTYPE html><html><head><title>Faktur Penjualan  - Gaya Cell</title>
+                <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+                <script src="/lib/html2pdf.bundle.min.js"><\/script>
+                <style>
+                    @@page {
+                        size: A4 portrait;
+                        margin: 10mm;
+                    }
+                    @@media print {
+                        .no-print { display: none !important; }
+                        html, body {
+                            width: 100% !important;
+                            min-width: 0 !important;
+                            max-width: 100% !important;
+                            height: auto !important;
+                            margin: 0 !important;
+                            padding: 0 !important;
+                            background: #fff !important;
+                            -webkit-print-color-adjust: exact !important;
+                            print-color-adjust: exact !important;
+                        }
+                        .container-faktur-a4 {
+                            width: 100% !important;
+                            max-width: 210mm !important;
+                            margin: 0 auto !important;
+                            padding: 0 !important;
+                            box-shadow: none !important;
+                            border: none !important;
+                            page-break-after: avoid !important;
+                            page-break-inside: avoid !important;
+                            break-inside: avoid !important;
+                        }
+                        table { width: 100% !important; border-collapse: collapse !important; }
+                        table, tr, td, th, div { page-break-inside: avoid !important; break-inside: avoid !important; }
+                    }
+                    @@media screen {
+                        html, body {
+                            margin: 0; padding: 24px 16px;
+                            background: #525659; color: #0F172A;
+                            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                            font-size: 13px; line-height: 1.45;
+                            display: flex; justify-content: center;
+                        }
+                        .container-faktur-a4 {
+                            width: 210mm !important;
+                            min-height: 297mm !important;
+                            max-width: 100% !important;
+                            margin: 0 auto !important;
+                            padding: 12mm 15mm !important;
+                            background: #fff !important;
+                            color: #0F172A !important;
+                            border-radius: 2px !important;
+                            box-shadow: 0 6px 25px rgba(0,0,0,0.45) !important;
+                            box-sizing: border-box !important;
+                        }
+                    }
+                    *, *::before, *::after { box-sizing: border-box; }
+                    table { width: 100%; border-collapse: collapse; }
+                    img { max-width: 100%; height: auto; }
+                </style></head><body>
+                <div class="container-faktur-a4" id="fakturDoc">${printContents}</div>
+                <script>
+                    window.onload = function() {
+                        setTimeout(function() {
+                            window.print();
+                        }, 350);
+                    };
+                <\/script>
+                </body></html>`);
+                win.document.close();
+                win.focus();
+            }
+        }
+
+        function downloadReceiptPdf() {
+            var printEl = document.getElementById('printableNotaA4');
+            if (!printEl) {
+                alert('Area nota A4 belum dimuat!');
+                return;
+            }
+            var clone = printEl.cloneNode(true);
+            clone.style.display = 'block';
+            clone.style.width = '190mm';
+            clone.style.background = '#ffffff';
+
+            var container = document.createElement('div');
+            container.style.position = 'fixed';
+            container.style.top = '-9999px';
+            container.style.left = '0';
+            container.style.width = '210mm';
+            container.style.background = '#ffffff';
+            container.appendChild(clone);
+            document.body.appendChild(container);
+
+            var opt = {
+                margin: [10, 10, 10, 10],
+                filename: 'Faktur_Penjualan_GayaCell.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, logging: false },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            if (typeof html2pdf !== 'undefined') {
+                html2pdf().set(opt).from(clone).save().then(function() {
+                    document.body.removeChild(container);
+                }).catch(function(err) {
+                    console.error(err);
+                    document.body.removeChild(container);
+                });
+            } else {
+                alert('Library PDF sedang dimuat, silakan coba sesaat lagi.');
+                document.body.removeChild(container);
+            }
+        }
+
+        function resetPOS() {
+            cart = [];
+            currentReceiptNoNota = '';
+            autoPrintTriggered = false;
+            hideDirectPrintNotification();
+            resetCustomerSelection();
+            renderCart();
+            document.getElementById('inputDiscount').value = 0;
+            document.getElementById('barcodeSearch').value = '';
+            document.getElementById('barcodeSearch').focus();
+            refreshCatalogStock();
+        }
+
+        // Live automatic stock sync listeners
+        document.getElementById('receiptModal')?.addEventListener('hidden.bs.modal', function () {
+            resetPOS();
+        });
+        window.addEventListener('focus', function () {
+            refreshCatalogStock();
+        });
+        setInterval(refreshCatalogStock, 10000);
+    </script>
+}

@@ -1,0 +1,148 @@
+@model IEnumerable<KasirApp.Data.Entities.Supplier>
+@{
+    ViewData["Title"] = "Supplier";
+}
+
+<div class="card-custom p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h5 class="fw-bold m-0" style="font-size: 1.1rem;"><i class="fa-solid fa-truck-field me-2" style="color: var(--color-primary);"></i> Database Supplier</h5>
+            <small class="text-muted" style="font-size: 0.78rem;">Kelola supplier, syarat pembayaran, dan saldo hutang usaha</small>
+        </div>
+        <button type="button" class="btn-pro btn-pro-primary" data-bs-toggle="modal" data-bs-target="#addSupplierModal">
+            <i class="fa-solid fa-plus"></i> Supplier Baru
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-pro align-middle">
+            <thead>
+                <tr>
+                    <th>Nama Supplier</th>
+                    <th>Telepon</th>
+                    <th>Payment Term</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@s.SupplierName</td>
+                        <td>@s.Phone</td>
+                        <td><span class="badge-soft-info">@s.PaymentTerm</span></td>
+                        <td><span class="badge-soft-success">@s.Status</span></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a asp-controller="Supplier" asp-action="Detail" asp-route-id="@s.SupplierID" class="btn-pro btn-pro-outline" style="font-size: 0.75rem; padding: 0.3rem 0.65rem;">
+                                    <i class="fa-solid fa-eye"></i> Tampilan
+                                </a>
+                                <button type="button" class="btn-pro btn-pro-outline" style="font-size: 0.75rem; padding: 0.3rem 0.65rem;" onclick='openEditSupplierModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(s)))'>
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                <button type="button" class="btn-pro btn-pro-danger" style="font-size: 0.75rem; padding: 0.3rem 0.65rem;" onclick='confirmDeleteSupplier(@s.SupplierID, "@s.SupplierName.Replace("\"", "\\\"")")'>
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Supplier Modal -->
+<div class="modal fade" id="addSupplierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Supplier" asp-action="Create" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-truck-field me-2"></i> Tambah Supplier</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Nama Supplier</label>
+                        <input type="text" name="SupplierName" class="form-control" required placeholder="Contoh: PT Indotama Aksesoris" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Telepon</label>
+                        <input type="text" name="Phone" class="form-control" placeholder="021-xxxx" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Syarat Pembayaran</label>
+                        <select name="PaymentTerm" class="form-select">
+                            <option value="COD">COD (Cash on Delivery)</option>
+                            <option value="NET 14">NET 14 Hari</option>
+                            <option value="NET 30">NET 30 Hari</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Supplier Modal -->
+<div class="modal fade" id="editSupplierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Supplier" asp-action="Update" method="post">
+                <input type="hidden" name="SupplierID" id="editSupplierID" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-pen-to-square me-2"></i> Edit Supplier</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Nama Supplier</label>
+                        <input type="text" name="SupplierName" id="editSupplierName" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Telepon</label>
+                        <input type="text" name="Phone" id="editSupplierPhone" class="form-control" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Syarat Pembayaran</label>
+                        <select name="PaymentTerm" id="editSupplierPaymentTerm" class="form-select">
+                            <option value="COD">COD (Cash on Delivery)</option>
+                            <option value="NET 14">NET 14 Hari</option>
+                            <option value="NET 30">NET 30 Hari</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-pro btn-pro-outline" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-pro btn-pro-primary">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openEditSupplierModal(s) {
+            document.getElementById('editSupplierID').value = s.SupplierID;
+            document.getElementById('editSupplierName').value = s.SupplierName || '';
+            document.getElementById('editSupplierPhone').value = s.Phone || '';
+            document.getElementById('editSupplierPaymentTerm').value = s.PaymentTerm || 'COD';
+
+            var modal = new bootstrap.Modal(document.getElementById('editSupplierModal'));
+            modal.show();
+        }
+
+        function confirmDeleteSupplier(id, name) {
+            document.getElementById('deleteSupplierID').value = id;
+            document.getElementById('deleteSupplierNameText').innerText = name;
+            var modal = new bootstrap.Modal(document.getElementById('deleteSupplierModal'));
+            modal.show();
+        }
+    </script>
+}
